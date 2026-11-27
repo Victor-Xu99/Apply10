@@ -114,6 +114,11 @@ def create_app(
             job.status = STATUS_CLOSED if job.links and not any(link.active for link in job.links) else STATUS_OPEN
             session.commit()
 
+    @app.get("/health")
+    def health() -> dict:
+        """Lets the desktop shortcut tell a running Apply10 apart from another program."""
+        return {"app": "apply10"}
+
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request):
         with session_factory() as session:

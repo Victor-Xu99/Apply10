@@ -112,3 +112,19 @@ def test_helpers():
     assert safe_url("https://a.co") == "https://a.co"
     assert csv_cell("=HYPERLINK(1)") == "'=HYPERLINK(1)"
     assert csv_cell(None) == ""
+
+
+def test_health_identifies_the_app(ctx):
+    client, _ = ctx
+    assert client.get("/health").json() == {"app": "apply10"}
+
+
+def test_probe_reports_a_free_port():
+    import socket
+
+    from app.launcher import FREE, probe
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    assert probe(port) == FREE

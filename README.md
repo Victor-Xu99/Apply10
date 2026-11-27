@@ -32,6 +32,16 @@ python run.py
 
 Click **Refresh jobs**. The first fetch takes a few minutes, and later ones are faster because full postings are saved.
 
+## Desktop shortcut (Windows)
+
+To put an Apply10 shortcut on your desktop:
+
+```bash
+powershell -ExecutionPolicy Bypass -File scripts\create-shortcut.ps1
+```
+
+Double-click it to start the app and open it in your browser. The app runs in a minimized window on the taskbar, and closing that window stops it. Double-clicking again while it's running just opens the browser. Run the script again if you move the project folder.
+
 ## Commands
 
 | Command | What it does |
@@ -43,6 +53,7 @@ Click **Refresh jobs**. The first fetch takes a few minutes, and later ones are 
 | `python run.py --rescore` | Reapply filters and scores to stored jobs after editing config |
 | `python run.py --parse-resume --force` | Regenerate `profile.yaml` from the resume, **overwriting your edits** |
 | `python run.py --check-sources` | Count jobs on every board, to test edits to `companies.yaml` |
+| `python run.py --open` | Start the app and open the browser, or just open it if it's already running |
 | `python run.py --port 9000` | Use another port |
 | `python -m pytest` | Run the tests |
 

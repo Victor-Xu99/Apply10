@@ -26,7 +26,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--check-sources", action="store_true", help="count jobs on every configured board, then exit")
     parser.add_argument("--force", action="store_true", help="with --refresh: ignore the cache. With --parse-resume: overwrite profile.yaml")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--open", action="store_true", help="open the browser too, or just open it if the app is already running")
     return parser.parse_args()
+
+
+def pause_before_closing(message: str) -> None:
+    """The shortcut's window would vanish before the message could be read."""
+    print(message)
+    try:
+        input("Press Enter to close this window.")
+    except EOFError:
+        pass
 
 
 def check_sources(settings: Settings) -> int:
@@ -51,6 +61,20 @@ def main() -> int:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("alembic").setLevel(logging.WARNING)
     load_dotenv(ROOT / ".env")
+
+    if args.open:
+        from app.launcher import OTHER, RUNNING, probe, url_for
+
+        state = probe(args.port)
+        if state == RUNNING:
+            import webbrowser
+
+            log.info("Apply10 is already running, so this just opens it.")
+            webbrowser.open(url_for(args.port))
+            return 0
+        if state == OTHER:
+            pause_before_closing(f"Another program is using port {args.port}. Close it, or start Apply10 with --port.")
+            return 1
 
     if args.parse_resume or not PROFILE.exists():
         if RESUME.exists():
@@ -103,7 +127,20 @@ def main() -> int:
         app = create_app(session_factory, load_settings, manager)
 
     log.info("Open http://127.0.0.1:%d", args.port)
-    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+    if not args.open:
+        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+        return 0
+
+    from app.launcher import open_when_ready
+
+    print(f"Apply10 is running at http://127.0.0.1:{args.port}. Close this window to stop it.")
+    open_when_ready(args.port)
+    try:
+        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+    except SystemExit as exc:  # uvicorn exits this way when it can't start, such as when the port is taken.
+        if exc.code:
+            pause_before_closing("Apply10 couldn't start. See the message above.")
+        return int(exc.code or 0)
     return 0
 
 
