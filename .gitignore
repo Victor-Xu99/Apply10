@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+*.db
+*.db-journal
+cache/
+backups/
+resume/
+*.db-shm
+*.db-wal
+.claude/
+# Personal files kept out of the public repo
+profile.yaml
+prompt.md

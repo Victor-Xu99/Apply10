@@ -1,0 +1,42 @@
+[
+ {
+  "source": "Simplify",
+  "category": "Hardware",
+  "company_name": "ASM International",
+  "id": "7cd745e0-7a8a-4e77-acc6-f47d55c6c0d0",
+  "title": "Engineer - Field Service-Military Experience",
+  "active": true,
+  "date_updated": 1773181843,
+  "date_posted": 1773181843,
+  "url": "https://www.asm.com/open-vacancies/?gh_jid=4804690101",
+  "locations": [
+   "Chandler, AZ"
+  ],
+  "company_url": "https://simplify.jobs/c/ASM-International",
+  "is_visible": true,
+  "sponsorship": "Other",
+  "degrees": [
+   "Bachelor's",
+   "Master's"
+  ]
+ },
+ {
+  "source": "Simplify",
+  "category": "Quant",
+  "company_name": "Sainsbury's",
+  "id": "50e42aea-1f5b-4b7e-9dc7-36a31d1d7351",
+  "title": "Trading Assistant",
+  "active": false,
+  "date_updated": 1773104825,
+  "date_posted": 1773104825,
+  "url": "https://hdhe.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/400051674",
+  "locations": [
+   "Edinburgh, UK",
+   "Midlothian, UK"
+  ],
+  "company_url": "https://simplify.jobs/c/Sainsburys",
+  "is_visible": true,
+  "sponsorship": "Other",
+  "degrees": []
+ }
+]

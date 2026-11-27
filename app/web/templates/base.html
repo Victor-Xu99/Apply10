@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Apply10{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <strong class="brand">Apply10</strong>
+    <nav>
+      <a href="/" {% if active == 'top' %}aria-current="page"{% endif %}>Top {{ top_n|default(10) }}</a>
+      <a href="/applied" {% if active == 'applied' %}aria-current="page"{% endif %}>Applied</a>
+      <a href="/dismissed" {% if active == 'dismissed' %}aria-current="page"{% endif %}>Dismissed</a>
+    </nav>
+    {% if demo %}<span class="demo-tag">Demo data</span>{% endif %}
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

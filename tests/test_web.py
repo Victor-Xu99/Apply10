@@ -1,0 +1,114 @@
+import csv
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.db import make_engine, make_session_factory, migrate
+from app.demo import demo_settings, seed_demo
+from app.models import STATUS_DISMISSED, Application, Job
+from app.web.routes import create_app, csv_cell, safe_url
+
+
+@pytest.fixture
+def ctx(tmp_path, settings):
+    path = tmp_path / "web.db"
+    migrate(path)
+    engine = make_engine(path)
+    factory = make_session_factory(engine)
+    load = lambda: demo_settings(settings)  # noqa: E731
+    with factory() as session:
+        seed_demo(session, load())
+    yield TestClient(create_app(factory, load, manager=None, demo=True)), factory
+    engine.dispose()
+
+
+def rows(html):
+    return html.count('class="job-row"')
+
+
+def best_job(factory):
+    with factory() as session:
+        return session.scalar(select(Job).where(Job.status == "open").order_by(Job.priority.desc()))
+
+
+def test_dashboard_shows_ten(ctx):
+    client, _ = ctx
+    page = client.get("/").text
+    assert rows(page) == 10 and "Why this score?" in page and 'target="_blank"' in page
+
+
+def test_applied_leaves_top_ten_and_backfills(ctx):
+    client, factory = ctx
+    job = best_job(factory)
+    board = client.post(f"/jobs/{job.id}/applied").text
+    assert rows(board) == 10
+    assert f'id="why-{job.id}"' not in board
+    assert f'id="why-{job.id}"' not in client.get("/").text
+    assert job.title in client.get("/applied").text
+    with factory() as session:
+        assert session.get(Application, job.id).date_applied is not None
+
+
+def test_uncheck_returns_job_and_keeps_note(ctx):
+    client, factory = ctx
+    job = best_job(factory)
+    client.post(f"/jobs/{job.id}/applied")
+    client.post(f"/applied/{job.id}/notes", data={"notes": "called recruiter"})
+    client.post(f"/applied/{job.id}/uncheck")
+    assert f'id="why-{job.id}"' in client.get("/").text
+    with factory() as session:
+        application = session.get(Application, job.id)
+        assert not application.applied and application.date_applied is None
+        assert application.notes == "called recruiter"
+
+
+def test_dismiss_is_permanent(ctx):
+    client, factory = ctx
+    job = best_job(factory)
+    assert f'id="why-{job.id}"' not in client.post(f"/jobs/{job.id}/dismiss").text
+    with factory() as session:
+        assert session.get(Job, job.id).status == STATUS_DISMISSED
+
+
+def test_csv_export(ctx):
+    client, _ = ctx
+    response = client.get("/applied.csv")
+    assert response.headers["content-type"].startswith("text/csv")
+    data = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))
+    assert data[0]["company"] == "Old Mill Software" and data[0]["notes"]
+
+
+def test_refresh_is_off_in_demo(ctx):
+    client, _ = ctx
+    assert "demo mode" in client.post("/refresh").text
+
+
+def test_cross_site_post_rejected(ctx):
+    client, _ = ctx
+    assert client.post("/jobs/1/dismiss", headers={"Origin": "https://evil.example"}).status_code == 403
+    assert client.post("/jobs/1/dismiss", headers={"Origin": "http://localhost:8000"}).status_code == 200
+
+
+def test_unknown_job_is_404(ctx):
+    client, _ = ctx
+    assert client.post("/jobs/99999/applied").status_code == 404
+
+
+def test_scraped_text_is_escaped(ctx):
+    client, factory = ctx
+    with factory() as session:
+        job = session.scalar(select(Job).where(Job.status == "open").order_by(Job.priority.desc()))
+        job.title = "<script>alert(1)</script>"
+        job.url = "javascript:alert(1)"
+        session.commit()
+    page = client.get("/").text
+    assert "<script>alert(1)" not in page and 'href="javascript:' not in page
+
+
+def test_helpers():
+    assert safe_url("javascript:alert(1)") == "#"
+    assert safe_url("https://a.co") == "https://a.co"
+    assert csv_cell("=HYPERLINK(1)") == "'=HYPERLINK(1)"
+    assert csv_cell(None) == ""

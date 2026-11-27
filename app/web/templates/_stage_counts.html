@@ -1,0 +1,1 @@
+<p id="stage-counts" class="muted"{% if oob %} hx-swap-oob="true"{% endif %}>{% for name, count in stage_counts %}{% if not loop.first %} · {% endif %}{{ count }} {{ name }}{% else %}No applications yet{% endfor %}</p>

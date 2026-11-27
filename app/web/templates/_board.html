@@ -1,0 +1,64 @@
+{% if undo %}
+<p class="undo" role="status">Dismissed {{ undo.title }} at {{ undo.company }}.
+  <button type="button" class="quiet" hx-post="/jobs/{{ undo.id }}/restore" hx-target="#board" hx-swap="innerHTML">Undo</button></p>
+{% endif %}
+<dl class="summary">
+  <div><dt>Jobs fetched</dt><dd>{{ "{:,}".format(summary.last.fetched) if summary.last else "—" }}</dd></div>
+  <div><dt>Eligible now</dt><dd>{{ "{:,}".format(summary.eligible) }}</dd></div>
+  <div><dt>Applied</dt><dd>{{ summary.applied }}</dd></div>
+  <div><dt>Last refresh</dt><dd>{% if summary.last %}<time class="local-time" datetime="{{ summary.last.finished_at.isoformat() }}Z">{{ summary.last.finished_at.strftime("%Y-%m-%d %H:%M") }} UTC</time>{% else %}Never{% endif %}</dd></div>
+</dl>
+
+{% if rows %}
+<table class="jobs">
+  <thead>
+    <tr><th>Priority</th><th>Position</th><th>Location</th><th>Posted</th><th>Link</th><th>Applied</th><th><span class="sr-only">Dismiss</span></th></tr>
+  </thead>
+  <tbody>
+  {% for row in rows %}
+    {% set job = row.job %}
+    <tr class="job-row" data-why="why-{{ job.id }}">
+      <td data-label="Priority"><span class="score">{{ "%.0f"|format(job.priority) }}</span> <span class="badge {{ row.badge|lower }}">{{ row.badge }}</span></td>
+      <td data-label="Position" class="position">
+        <button type="button" class="expand" aria-expanded="false" aria-controls="why-{{ job.id }}">{{ job.title }}</button>
+        <span class="company">{{ job.company }}</span>
+      </td>
+      <td data-label="Location">{{ job.location or "Unknown" }} <span class="mode">{{ job.work_mode }}</span>
+        {% if row.also_in %}<span class="also">Also: {% for other in row.also_in %}<a href="{{ other.url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ other.location or "another location" }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if row.more_locations %} +{{ row.more_locations }} more{% endif %}</span>{% endif %}
+      </td>
+      <td data-label="Posted" class="nowrap">{{ job.date_posted or "Unknown" }}</td>
+      <td data-label="Link"><a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Apply<span class="sr-only"> to {{ job.title }} at {{ job.company }} (opens in a new tab)</span> ↗</a></td>
+      <td data-label="Applied"><input type="checkbox" aria-label="Mark {{ job.title }} at {{ job.company }} as applied" hx-post="/jobs/{{ job.id }}/applied" hx-trigger="change" hx-target="#board" hx-swap="innerHTML"></td>
+      <td class="actions"><button type="button" class="quiet" hx-post="/jobs/{{ job.id }}/dismiss" hx-target="#board" hx-swap="innerHTML">Dismiss</button></td>
+    </tr>
+    <tr class="why" id="why-{{ job.id }}" hidden>
+      <td colspan="7">
+        <h3>Why this score?</h3>
+        <table class="breakdown">
+          <thead><tr><th>Criterion</th><th>Score</th><th>Weight</th><th>Points</th><th>Signals</th></tr></thead>
+          <tbody>
+          {% for item in job.scores.values() %}
+            <tr>
+              <td data-label="Criterion">{{ item.label }}</td>
+              {% if item.adjustment is defined %}
+              <td data-label="Score">{% if item.unknown %}<span class="unknown">unknown</span>{% else %}Adjustment{% endif %}</td>
+              <td data-label="Weight">—</td>
+              <td data-label="Points">{{ "%.1f"|format(item.adjustment) }}</td>
+              {% else %}
+              <td data-label="Score">{% if item.unknown %}<span class="unknown">unknown</span> (50){% else %}{{ "%.0f"|format(item.score) }}{% endif %}</td>
+              <td data-label="Weight">{{ "%g"|format(item.weight) }}%</td>
+              <td data-label="Points">{{ "%.1f"|format(item.contribution) }}</td>
+              {% endif %}
+              <td data-label="Signals">{{ item.signals|join("; ") }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No eligible jobs yet. Click <strong>Refresh jobs</strong> to fetch postings.</p>
+{% endif %}

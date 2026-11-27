@@ -1,0 +1,97 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f8f8f6; --surface: #ffffff; --text: #1d2125; --muted: #5c646d; --line: #dfe2e5;
+  --accent: #0b5cad; --accent-text: #ffffff;
+  --high-bg: #dcf3e3; --high: #135c2e; --med-bg: #fdf0cf; --med: #6e4e00; --low-bg: #eceef0; --low: #4a5158;
+  --stale-bg: #fbe3e0; --stale: #8c2318;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15181b; --surface: #1d2125; --text: #e7e9eb; --muted: #a2a9b1; --line: #343a40;
+    --accent: #7db8f2; --accent-text: #10151a;
+    --high-bg: #143722; --high: #8fe0ab; --med-bg: #3d2f0a; --med: #f1cf7c; --low-bg: #2c3136; --low: #c0c6cc;
+    --stale-bg: #451a15; --stale: #f5a99f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); }
+h1 { font-size: 1.3rem; margin: 0; }
+h3 { font-size: .95rem; margin: 0 0 .5rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.muted { color: var(--muted); }
+.nowrap, td[data-label="Priority"], td[data-label="Link"] { white-space: nowrap; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.25rem; padding: .7rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { font-size: 1.05rem; }
+nav { display: flex; gap: 1rem; }
+nav a { color: var(--muted); text-decoration: none; padding: .15rem 0; white-space: nowrap; }
+nav a[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom: 2px solid var(--accent); }
+.demo-tag { margin-left: auto; white-space: nowrap; font-size: .8rem; color: var(--med); background: var(--med-bg); padding: .1rem .5rem; border-radius: 4px; }
+
+main { max-width: 1240px; margin: 0 auto; padding: 1.25rem; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-bottom: 1rem; }
+.errors { font-size: .85rem; color: var(--muted); }
+.errors ul { margin: .25rem 0 0; padding-left: 1.2rem; max-height: 14rem; overflow: auto; }
+
+button, .button { font: inherit; cursor: pointer; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: .35rem .75rem; text-decoration: none; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+button.quiet { color: var(--muted); font-size: .85rem; padding: .2rem .5rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.summary { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: 0 0 1rem; }
+.summary dt { color: var(--muted); font-size: .8rem; }
+.summary dd { margin: 0; font-weight: 600; }
+
+table.jobs { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); }
+.jobs > thead th { text-align: left; font-size: .8rem; font-weight: 600; color: var(--muted); padding: .55rem .7rem; border-bottom: 1px solid var(--line); }
+.jobs > tbody > tr > td { padding: .6rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.job-row { cursor: pointer; }
+.job-row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.position .company { display: block; color: var(--muted); }
+.title { font-weight: 600; }
+.expand { all: unset; cursor: pointer; font-weight: 600; }
+.expand:hover { text-decoration: underline; }
+.expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mode { display: block; color: var(--muted); font-size: .85rem; text-transform: capitalize; }
+.score { font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+input[type="checkbox"] { width: 1.1rem; height: 1.1rem; cursor: pointer; accent-color: var(--accent); }
+
+.badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: .05rem .4rem; border-radius: 4px; }
+.badge.high { background: var(--high-bg); color: var(--high); }
+.badge.medium { background: var(--med-bg); color: var(--med); }
+.badge.low { background: var(--low-bg); color: var(--low); }
+.badge.stale { background: var(--stale-bg); color: var(--stale); }
+
+.why > td { background: var(--bg); }
+.also { display: block; font-size: .85rem; color: var(--muted); }
+.undo { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 1rem; padding: .4rem .7rem; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; }
+select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: .2rem .3rem; }
+#stage-counts { margin: 0 0 .75rem; }
+.breakdown { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.breakdown th { text-align: left; color: var(--muted); font-weight: 600; padding: .25rem .5rem; border-bottom: 1px solid var(--line); }
+.breakdown td { padding: .3rem .5rem; vertical-align: top; border-bottom: 1px solid var(--line); }
+.breakdown tr:last-child td { border-bottom: 0; }
+.unknown { color: var(--med); font-weight: 600; }
+
+.notes textarea { width: 100%; min-width: 12rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: .3rem .4rem; }
+.saved { font-size: .8rem; color: var(--muted); }
+.empty { padding: 2rem; text-align: center; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+
+/* Tables become stacked cards on phones. */
+@media (max-width: 760px) {
+  main { padding: .9rem; }
+  .top { padding: .6rem .9rem; }
+  table.jobs, .jobs > tbody, .jobs > tbody > tr, .jobs > tbody > tr > td { display: block; width: 100%; }
+  .jobs > thead { display: none; }
+  table.jobs { border: 0; background: transparent; }
+  .jobs > tbody > tr:not(.why) { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; margin-top: .75rem; padding: .35rem .15rem; }
+  .jobs > tbody > tr > td { border: 0; padding: .25rem .7rem; }
+  .jobs > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; font-size: .75rem; color: var(--muted); }
+  .jobs > tbody > tr[hidden] { display: none; }
+  .breakdown thead { display: none; }
+  .breakdown, .breakdown tbody, .breakdown tr, .breakdown td { display: block; width: 100%; }
+  .breakdown tr { padding: .4rem 0; border-bottom: 1px solid var(--line); }
+  .breakdown td { border: 0; padding: .1rem 0; }
+  .breakdown td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+}

@@ -1,0 +1,198 @@
+# Apply10
+
+A local job tracker that ranks entry-level and internship postings against your resume and criteria, shows the Top 10 you haven't applied to, and keeps a permanent record of what you've applied to. It runs on localhost with no cloud services or login.
+
+## Setup
+
+You need Python 3.11 or newer.
+
+```bash
+python -m venv .venv
+```
+
+```bash
+.venv\Scripts\activate
+```
+
+```bash
+pip install -r requirements.txt
+```
+
+```bash
+python run.py --demo
+```
+
+Then open http://127.0.0.1:8000. Demo mode shows 16 fake jobs from a separate `demo.db`, so they never mix with real data. Its Refresh button is turned off.
+
+When you're ready for real jobs:
+
+```bash
+python run.py
+```
+
+Click **Refresh jobs**. The first fetch takes a few minutes, and later ones are faster because full postings are saved.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `python run.py` | Start the app |
+| `python run.py --demo` | Start the app on fake jobs |
+| `python run.py --refresh` | Fetch, dedupe and rescore from the command line |
+| `python run.py --refresh --force` | Same, but recheck every source instead of using the 1-hour cache |
+| `python run.py --rescore` | Reapply filters and scores to stored jobs after editing config |
+| `python run.py --parse-resume --force` | Regenerate `profile.yaml` from the resume, **overwriting your edits** |
+| `python run.py --check-sources` | Count jobs on every board, to test edits to `companies.yaml` |
+| `python run.py --port 9000` | Use another port |
+| `python -m pytest` | Run the tests |
+
+## Files you can edit
+
+Run `python run.py --rescore` after editing any of these, except `companies.yaml`, which needs a refresh.
+
+### profile.yaml
+Generated from `resume/Victor-Xu-Resume.pdf` the first time the app runs. Your edits are kept unless you pass `--parse-resume --force`.
+
+- `skills` are matched against postings for Experience fit.
+- `keywords` add a small bonus when a posting mentions them.
+- `graduation_date` drops new-grad roles aimed at earlier classes.
+
+### config.yaml
+- `weights`: how much each criterion counts. They're normalized, so they don't need to total 100.
+- `badges`: the score cutoffs for High and Medium.
+- `top10`: whether to group a role's cities into one row, and the most rows one company can take.
+- `posting_age`: how many points older postings lose, and from what age.
+- `salary_bands`: annual pay mapped to a score.
+- `location`: your home, tier scores and cities. A job within `hub_radius_miles` of a listed city counts as that city.
+- `filters.max_years_experience`: the hard limit on required years.
+- `filters.accepted_terms`: the internship terms you can work, such as `Summer 2027`.
+- `filters.role_families` and `exclude_title_terms`: which titles count as target roles.
+- `filters.us_only`: drop jobs where every location is outside the US.
+- `experience_fit`: how much explicit entry-level titles gain, and how much generic titles asking for years of experience lose.
+
+Distances use `data/cities.yaml`. A US city that isn't listed there scores `other_us_score`, so add any that matter to you.
+
+### companies.yaml
+The boards to pull from, grouped by platform. The `slug` is the name in the company's board URL, such as `stripe` in `boards.greenhouse.io/stripe`. Run `--check-sources` after editing. A slug can belong to a different company with a similar name, so look at the jobs it returns.
+
+### company_ratings.csv
+Your own ratings, from Glassdoor, Blind or anywhere else. Blank cells are ignored.
+
+```csv
+company,wlb_score,reputation_score
+Stripe,7,9
+```
+
+Rows can use commas or tabs, so pasting from a spreadsheet works. Scores run from 1 to 10. Use the company name as it appears in the app, since "Epic Systems" won't match a posting that says "Epic". A rating overrides the work-life balance wording signals and the built-in reputation list for that company.
+
+### .env
+Optional API keys. Copy `.env.example` to `.env` and fill in the keys you have. A source without a key is skipped.
+
+## Tracking applications
+
+In the Applied tab, set each application's stage: Applied, Assessment, Interview, Offer, Rejected or Withdrawn. The line at the top counts them, and the CSV export includes the stage. Rechecking a job you unchecked starts it over at Applied.
+
+## How scoring works
+
+1. **Hard filters** run first: target role, accepted term, degree level, US location, and experience level. Senior titles and roles requiring more than 2 years are dropped. A role also needs a positive entry-level signal: its title, a curated list, a stated requirement of 0–2 years, or entry-level wording in the description.
+2. **Each criterion** scores 0–100, and the weights combine them into the priority.
+3. **Missing data** scores a neutral 50 and shows as "unknown" in "Why this score?".
+4. **Older postings** lose up to 10 points. There's no penalty for the first 60 days, and the full penalty applies from one year on.
+5. **The Top 10** then shows one row per role with its other cities listed under it, and at most 2 rows per company unless there aren't enough companies to fill the list.
+
+Once you apply to or dismiss a role, its other cities stay out of the Top 10 too. Uncheck or restore it to bring them back. Each city is still its own job, and the "Also" links open the others.
+
+| Criterion | Weight | Based on |
+|---|---:|---|
+| Work-life balance | 35% | `company_ratings.csv`, otherwise work mode and wording in the posting |
+| Salary | 25% | Pay in the posting, annualized at 40 hours × 52 weeks, against `salary_bands` |
+| Experience fit | 20% | Share of the posting's named skills on your resume, adjusted for how entry-level it is |
+| Company reputation | 12% | `company_ratings.csv`, then a small built-in list |
+| Location | 8% | Remote, distance from home, and your city tiers |
+
+Simplify listings have no description or salary. When one links to Greenhouse, Lever or Ashby, the refresh fetches the full posting once and saves it. This includes company-site links with a `gh_jid`, where it tries board names based on the company and domain. A job ID only resolves on its own board, so a wrong guess can't pull in another company's job. These postings go through the same filters, so a listing can drop out if it turns out to require too much experience. Set `fetch.enrich: false` in `config.yaml` to turn this off.
+
+Listings on other platforms, such as Workday, have no public API, so they stay "unknown" on most criteria and score near 50. Jobs with real data usually rank above them. Adding a company to `company_ratings.csv` gives its jobs more data.
+
+## Your data is safe
+
+- Refreshing and rescoring never delete jobs, applications, stages, notes or dismissals.
+- **Dismiss** shows an Undo link right away, and the Dismissed page lets you restore a job any time.
+- A job is marked **Possibly closed** only when its own board or repo was fetched successfully and no longer lists it. A failed fetch or a company you removed from `companies.yaml` closes nothing. If the job comes back, it reopens.
+- Schema changes go through Alembic. `run.py` applies them at startup and first copies the database to `backups/`.
+- Everything is stored in `jobs.db`. Back up that file to keep your history.
+
+To change the schema, edit `app/models.py`, then generate a migration:
+
+```bash
+alembic revision --autogenerate -m "describe the change"
+```
+
+## Adding a job source
+
+1. Create `app/sources/mysource.py`:
+
+   ```python
+   from app.config import Settings
+   from app.sources.base import Board, RawJob, Source, clean_html, parse_date
+   from app.sources.http import CachedClient
+
+
+   def parse(data: dict) -> list[RawJob]:
+       return [
+           RawJob(
+               source="mysource",
+               source_id=str(item["id"]),
+               title=item["title"],
+               company=item["company"],
+               url=item["url"],
+               location=item.get("location"),
+               date_posted=parse_date(item.get("posted_at")),
+               description=clean_html(item.get("description")),
+           )
+           for item in data["jobs"]
+       ]
+
+
+   class MySource(Source):
+       name = "mysource"
+
+       def skip_reason(self, settings: Settings) -> str | None:
+           return None  # Return a reason to skip, such as a missing API key.
+
+       def boards(self, client: CachedClient, settings: Settings) -> list[Board]:
+           return [Board("mysource:all", lambda: parse(client.get_json("https://example.com/api/jobs")))]
+   ```
+
+2. Add `MySource()` to `all_sources()` in `app/sources/__init__.py`.
+3. Run `python run.py --check-sources`.
+
+Rules to follow:
+
+- **Active listings only:** `boards()` should return only listings that are still open. Anything missing from a successful fetch of that `scope` counts as gone.
+- **One scope per feed:** give each independent feed its own `scope`, so one failure can't close jobs from another.
+- **Fetch through `client`:** it handles the rate limit, retries and caching for you.
+- **Optional ranking:** add the source to `SOURCE_RANK` in `app/refresh.py` to set which source wins when listings merge. Lower wins.
+
+## Data sources
+
+| Source | Status | Notes |
+|---|---|---|
+| Greenhouse, Lever, Ashby | Live | Public job board APIs, driven by `companies.yaml` |
+| SimplifyJobs | Live | `listings.json` on the `dev` branch of `Summer2027-Internships` and `New-Grad-Positions`. Full postings come from Greenhouse, Lever and Ashby where a listing links to them |
+| Adzuna, USAJOBS | Needs keys | Parsers are tested only against sample data written from their docs, not live responses |
+
+## Layout
+
+```
+run.py            Entry point and commands
+app/sources/      One module per job source, plus the shared HTTP client
+app/scoring/      One module per criterion, plus engine.py to combine them
+app/filters.py    Hard filters
+app/dedupe.py     Normalization used to match jobs
+app/refresh.py    Fetch, merge, close and rescore
+app/enrich.py     Full postings for listings that link to a public job board
+app/web/          FastAPI routes, templates and static files
+migrations/       Alembic migrations
+tests/            pytest suite
+```

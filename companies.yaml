@@ -1,0 +1,84 @@
+# Companies to pull from public job boards. `slug` is the name in the company's board URL.
+# Check your edits with: python run.py --check-sources
+
+greenhouse:
+  - {slug: affirm, name: Affirm}
+  - {slug: airbnb, name: Airbnb}
+  - {slug: anthropic, name: Anthropic}
+  - {slug: asana, name: Asana}
+  - {slug: attentive, name: Attentive}
+  - {slug: betterment, name: Betterment}
+  - {slug: brex, name: Brex}
+  - {slug: carta, name: Carta}
+  - {slug: chime, name: Chime}
+  - {slug: cloudflare, name: Cloudflare}
+  - {slug: cockroachlabs, name: Cockroach Labs}
+  - {slug: coinbase, name: Coinbase}
+  - {slug: databricks, name: Databricks}
+  - {slug: discord, name: Discord}
+  - {slug: doximity, name: Doximity}
+  - {slug: dropbox, name: Dropbox}
+  - {slug: duolingo, name: Duolingo}
+  - {slug: elastic, name: Elastic}
+  - {slug: figma, name: Figma}
+  - {slug: flatironhealth, name: Flatiron Health}
+  - {slug: ginkgobioworks, name: Ginkgo Bioworks}
+  - {slug: gitlab, name: GitLab}
+  - {slug: grafanalabs, name: Grafana Labs}
+  - {slug: gusto, name: Gusto}
+  - {slug: imc, name: IMC}
+  - {slug: instacart, name: Instacart}
+  - {slug: janestreet, name: Jane Street}
+  - {slug: jumptrading, name: Jump Trading}
+  - {slug: komodohealth, name: Komodo Health}
+  - {slug: lyft, name: Lyft}
+  - {slug: mercury, name: Mercury}
+  - {slug: modernhealth, name: Modern Health}
+  - {slug: mongodb, name: MongoDB}
+  - {slug: nuro, name: Nuro}
+  - {slug: okta, name: Okta}
+  - {slug: oscar, name: Oscar}
+  - {slug: pinterest, name: Pinterest}
+  - {slug: point72, name: Point72}
+  - {slug: reddit, name: Reddit}
+  - {slug: robinhood, name: Robinhood}
+  - {slug: rubrik, name: Rubrik}
+  - {slug: samsara, name: Samsara}
+  - {slug: scaleai, name: Scale AI}
+  - {slug: sofi, name: SoFi}
+  - {slug: squarespace, name: Squarespace}
+  - {slug: stripe, name: Stripe}
+  - {slug: tanium, name: Tanium}
+  - {slug: toast, name: Toast}
+  - {slug: twilio, name: Twilio}
+  - {slug: upstart, name: Upstart}
+  - {slug: veracyte, name: Veracyte}
+  - {slug: vercel, name: Vercel}
+  - {slug: waymo, name: Waymo}
+  - {slug: zocdoc, name: Zocdoc}
+  - {slug: zscaler, name: Zscaler}
+
+lever:
+  - {slug: lyrahealth, name: Lyra Health}
+  - {slug: palantir, name: Palantir}
+  - {slug: ro, name: Ro}
+  - {slug: spotify, name: Spotify}
+  - {slug: wealthfront, name: Wealthfront}
+
+ashby:
+  - {slug: abridge, name: Abridge}
+  - {slug: benchling, name: Benchling}
+  - {slug: cohere, name: Cohere}
+  - {slug: headway, name: Headway}
+  - {slug: insitro, name: insitro}
+  - {slug: linear, name: Linear}
+  - {slug: nerdwallet, name: NerdWallet}
+  - {slug: notion, name: Notion}
+  - {slug: openai, name: OpenAI}
+  - {slug: perplexity, name: Perplexity}
+  - {slug: plaid, name: Plaid}
+  - {slug: ramp, name: Ramp}
+  - {slug: sentry, name: Sentry}
+  - {slug: shieldai, name: Shield AI}
+  - {slug: snyk, name: Snyk}
+  - {slug: watershed, name: Watershed}

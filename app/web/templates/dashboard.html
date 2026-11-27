@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="toolbar">
+  <button class="primary" hx-post="/refresh" hx-target="#refresh-status" hx-swap="innerHTML">Refresh jobs</button>
+  <div id="refresh-status" aria-live="polite">{% include "_refresh.html" %}</div>
+</div>
+<div id="board" hx-get="/board" hx-trigger="refreshDone from:body" hx-swap="innerHTML">
+  {% include "_board.html" %}
+</div>
+{% endblock %}

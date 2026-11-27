@@ -1,0 +1,10 @@
+{% if refresh.running %}
+<span class="muted" hx-get="/refresh/status" hx-trigger="every 2s" hx-target="#refresh-status" hx-swap="innerHTML">{{ refresh.message }}</span>
+{% elif refresh.run %}
+<span class="muted">Fetched {{ refresh.run.fetched }} listings: {{ refresh.run.new }} new, {{ refresh.run.closed }} possibly closed.</span>
+{% if refresh.errors %}
+<details class="errors"><summary>{{ refresh.errors|length }} source notes</summary>
+  <ul>{% for error in refresh.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% endif %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Dismissed · Apply10{% endblock %}
+{% block content %}
+<div class="toolbar"><h1>Dismissed</h1></div>
+{% if rows %}
+<table class="jobs">
+  <thead><tr><th>Priority</th><th>Position</th><th>Location</th><th>Posted</th><th>Link</th><th><span class="sr-only">Restore</span></th></tr></thead>
+  <tbody>
+  {% for job in rows %}
+    <tr>
+      <td data-label="Priority"><span class="score">{{ "%.0f"|format(job.priority) }}</span></td>
+      <td data-label="Position" class="position"><span class="title">{{ job.title }}</span><span class="company">{{ job.company }}</span></td>
+      <td data-label="Location">{{ job.location or "Unknown" }}</td>
+      <td data-label="Posted" class="nowrap">{{ job.date_posted or "Unknown" }}</td>
+      <td data-label="Link"><a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open<span class="sr-only"> {{ job.title }} at {{ job.company }} (opens in a new tab)</span> ↗</a></td>
+      <td class="actions"><button type="button" aria-label="Restore {{ job.title }} at {{ job.company }}" hx-post="/dismissed/{{ job.id }}/restore" hx-target="closest tr" hx-swap="outerHTML">Restore</button></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No dismissed jobs. Jobs you dismiss appear here so you can restore them.</p>
+{% endif %}
+{% endblock %}
