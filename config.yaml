@@ -18,6 +18,14 @@ top10:
   group_same_role: true   # One row per role, with its other cities listed under it.
   max_per_company: 2      # Goes over this only if there aren't enough companies to fill the list.
 
+# Jobs at these companies fill the top of the list first, in score order, before any others.
+# Their scores don't change. Names match the company as the app shows it, so list other names too.
+priority_companies:
+  rank_first: true
+  label: FAANG+
+  companies: [Meta, Facebook, Apple, Amazon, Amazon Web Services, AWS, Netflix, Google, Google DeepMind,
+              Alphabet, YouTube, Microsoft, NVIDIA]
+
 # Older postings lose points, since they may be less likely to get a response.
 posting_age:
   grace_days: 60          # No penalty up to this age.

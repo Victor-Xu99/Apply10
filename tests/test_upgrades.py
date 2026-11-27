@@ -358,3 +358,61 @@ def test_ratings_accept_tabs_commas_and_mixed_rows(tmp_path):
     assert ratings["ansys"].wlb == 8
     assert (ratings["bad"].wlb, ratings["bad"].reputation) == (None, None)
     assert "only" not in ratings
+
+
+# --- Priority companies (FAANG+) ---
+
+def favor(settings, *names, rank_first=True):
+    settings.raw["priority_companies"] = {"rank_first": rank_first, "label": "FAANG+", "companies": list(names)}
+
+
+def test_priority_companies_rank_first_in_score_order(session, settings):
+    favor(settings, "Google", "Meta")
+    add_job(session, title="Top Intern", company="Startup", priority=95)
+    add_job(session, title="G Intern", company="Google", priority=55)
+    add_job(session, title="M Intern", company="Meta, Inc.", priority=60)
+    rows = select_top(session, settings)
+    assert titles(rows) == ["M Intern", "G Intern", "Top Intern"]
+    assert [row["priority_label"] for row in rows] == ["FAANG+", "FAANG+", None]
+    assert rows[0]["job"].priority == 60  # The score itself is unchanged.
+
+
+def test_priority_companies_keep_the_per_company_cap(session, settings):
+    favor(settings, "Amazon")
+    for index in range(5):
+        add_job(session, title=f"A{index} Intern", company="Amazon", priority=60 - index)
+    for index in range(10):
+        add_job(session, title=f"O{index} Intern", company=f"Other{index}", priority=90 - index)
+    rows = select_top(session, settings)
+    assert titles(rows)[:2] == ["A0 Intern", "A1 Intern"]
+    assert sum(1 for row in rows if row["job"].company == "Amazon") == 2
+
+
+def test_priority_companies_still_respect_filters_and_history(session, settings):
+    favor(settings, "Apple")
+    add_job(session, title="Closed Intern", company="Apple", status=STATUS_CLOSED)
+    add_job(session, title="Senior Engineer", company="Apple", filter_reason="Senior title (Senior)")
+    applied = add_job(session, title="Applied Intern", company="Apple")
+    session.add(Application(job_id=applied.id, applied=True, date_applied=date.today()))
+    session.commit()
+    add_job(session, title="Other Intern", company="Other", priority=10)
+    assert titles(select_top(session, settings)) == ["Other Intern"]
+
+
+def test_priority_ranking_can_be_turned_off(session, settings):
+    favor(settings, "Google", rank_first=False)
+    add_job(session, title="Top Intern", company="Startup", priority=95)
+    add_job(session, title="G Intern", company="Google", priority=55)
+    assert titles(select_top(session, settings)) == ["Top Intern", "G Intern"]
+
+
+def test_config_lists_faang_plus(settings):
+    from app.top10 import priority_companies
+
+    names = priority_companies(settings)
+    assert {"meta", "apple", "amazon", "netflix", "google", "microsoft", "nvidia"} <= names
+
+
+def test_board_shows_priority_label(ctx):
+    client, _ = ctx
+    assert "FAANG+" not in client.get("/").text  # The demo has no priority companies.

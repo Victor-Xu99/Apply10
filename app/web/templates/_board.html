@@ -21,7 +21,7 @@
       <td data-label="Priority"><span class="score">{{ "%.0f"|format(job.priority) }}</span> <span class="badge {{ row.badge|lower }}">{{ row.badge }}</span></td>
       <td data-label="Position" class="position">
         <button type="button" class="expand" aria-expanded="false" aria-controls="why-{{ job.id }}">{{ job.title }}</button>
-        <span class="company">{{ job.company }}</span>
+        <span class="company">{{ job.company }}{% if row.priority_label %} <span class="badge favored" title="Priority company, so it ranks first">{{ row.priority_label }}</span>{% endif %}</span>
       </td>
       <td data-label="Location">{{ job.location or "Unknown" }} <span class="mode">{{ job.work_mode }}</span>
         {% if row.also_in %}<span class="also">Also: {% for other in row.also_in %}<a href="{{ other.url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ other.location or "another location" }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if row.more_locations %} +{{ row.more_locations }} more{% endif %}</span>{% endif %}

@@ -32,10 +32,36 @@ def _handled_roles(session: Session) -> set[str]:
     return {role_key(company, title) for company, title in rows}
 
 
+def priority_companies(settings: Settings) -> set[str]:
+    """Normalized names from priority_companies, or nothing when ranking first is off."""
+    cfg = settings.raw.get("priority_companies") or {}
+    if not cfg.get("rank_first"):
+        return set()
+    return {normalize_company(name) for name in cfg.get("companies") or []}
+
+
+def _pick(groups: list[list[Any]], wanted: int, cap: int | None, per_company: dict[str, int]) -> tuple[list, list]:
+    """Take groups in order up to the cap per company. Returns (chosen, skipped for the cap)."""
+    chosen: list[list[Any]] = []
+    skipped: list[list[Any]] = []
+    for group in groups:
+        if len(chosen) == wanted:
+            break
+        company = normalize_company(group[0].company)
+        if cap and per_company.get(company, 0) >= cap:
+            skipped.append(group)
+            continue
+        per_company[company] = per_company.get(company, 0) + 1
+        chosen.append(group)
+    return chosen, skipped
+
+
 def select_top(session: Session, settings: Settings) -> list[dict[str, Any]]:
     cfg = settings.raw.get("top10") or {}
     grouping = cfg.get("group_same_role", True)
     cap = cfg.get("max_per_company")
+    favored = priority_companies(settings)
+    label = (settings.raw.get("priority_companies") or {}).get("label") or "Priority"
     applied_ids = select(Application.job_id).where(Application.applied.is_(True))
     eligible = session.execute(
         select(Job.id, Job.company, Job.title, Job.location, Job.url)
@@ -50,20 +76,17 @@ def select_top(session: Session, settings: Settings) -> list[dict[str, Any]]:
         if key not in handled:
             groups.setdefault(key, []).append(row)
 
-    chosen: list[list[Any]] = []
-    skipped: list[list[Any]] = []
+    is_favored = lambda group: normalize_company(group[0].company) in favored  # noqa: E731
+    first = [g for g in groups.values() if is_favored(g)]
+    rest = [g for g in groups.values() if not is_favored(g)]
+
+    # Priority companies fill the list first, then everyone else, each in score order.
     per_company: dict[str, int] = {}
-    for group in groups.values():
-        company = normalize_company(group[0].company)
-        if cap and per_company.get(company, 0) >= cap:
-            skipped.append(group)
-            continue
-        per_company[company] = per_company.get(company, 0) + 1
-        chosen.append(group)
-        if len(chosen) == settings.top_n:
-            break
+    chosen, skipped_first = _pick(first, settings.top_n, cap, per_company)
+    more, skipped_rest = _pick(rest, settings.top_n - len(chosen), cap, per_company)
+    chosen += more
     # With few companies available, a short list is worse than going over the cap.
-    chosen += skipped[: settings.top_n - len(chosen)]
+    chosen += (skipped_first + skipped_rest)[: settings.top_n - len(chosen)]
 
     jobs = {job.id: job for job in session.scalars(select(Job).where(Job.id.in_([g[0].id for g in chosen])))}
     result = []
@@ -76,6 +99,7 @@ def select_top(session: Session, settings: Settings) -> list[dict[str, Any]]:
                 "badge": badge(job.priority, settings.badges),
                 "also_in": others[:MAX_OTHER_LOCATIONS],
                 "more_locations": max(0, len(others) - MAX_OTHER_LOCATIONS),
+                "priority_label": label if is_favored(group) else None,
             }
         )
     return result

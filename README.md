@@ -72,6 +72,7 @@ Generated from `resume/Victor-Xu-Resume.pdf` the first time the app runs. Your e
 - `weights`: how much each criterion counts. They're normalized, so they don't need to total 100.
 - `badges`: the score cutoffs for High and Medium.
 - `top10`: whether to group a role's cities into one row, and the most rows one company can take.
+- `priority_companies`: companies whose jobs fill the top of the list first, marked with the `label` badge. It's set to Meta, Apple, Amazon, Netflix, Google, Microsoft and NVIDIA (FAANG+), with other names they post under. Set `rank_first: false` to rank everyone by score alone.
 - `posting_age`: how many points older postings lose, and from what age.
 - `salary_bands`: annual pay mapped to a score.
 - `location`: your home, tier scores and cities. A job within `hub_radius_miles` of a listed city counts as that city.
@@ -110,6 +111,7 @@ In the Applied tab, set each application's stage: Applied, Assessment, Interview
 3. **Missing data** scores a neutral 50 and shows as "unknown" in "Why this score?".
 4. **Older postings** lose up to 10 points. There's no penalty for the first 60 days, and the full penalty applies from one year on.
 5. **The Top 10** then shows one row per role with its other cities listed under it, and at most 2 rows per company unless there aren't enough companies to fill the list.
+6. **Priority companies** go first. Their eligible jobs fill the list in score order before any other company's, still within the 2-per-company limit. This changes the order only, not anyone's score.
 
 Once you apply to or dismiss a role, its other cities stay out of the Top 10 too. Uncheck or restore it to bring them back. Each city is still its own job, and the "Also" links open the others.
 

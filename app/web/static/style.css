@@ -61,6 +61,7 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; cursor: pointer; accent-
 .badge.high { background: var(--high-bg); color: var(--high); }
 .badge.medium { background: var(--med-bg); color: var(--med); }
 .badge.low { background: var(--low-bg); color: var(--low); }
+.badge.favored { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .badge.stale { background: var(--stale-bg); color: var(--stale); }
 
 .why > td { background: var(--bg); }
