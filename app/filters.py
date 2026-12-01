@@ -19,8 +19,9 @@ def _grad_year(profile: dict[str, Any]) -> int | None:
 
 def check_role(title: str, cfg: dict[str, Any]) -> str | None:
     for pattern in cfg.get("exclude_title_terms", []):
-        if re.search(pattern, title, re.I):
-            return "Excluded title term"
+        match = re.search(pattern, title, re.I)
+        if match:
+            return f"Excluded title term ({match.group(0).strip()})"
     for patterns in cfg.get("role_families", {}).values():
         if any(re.search(p, title, re.I) for p in patterns):
             return None

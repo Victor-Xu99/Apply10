@@ -38,8 +38,11 @@ def apply_to(session, job):
 
 def test_new_jobs_are_stored_and_irrelevant_ones_skipped(session, settings):
     counts = ingest(session, [BoardResult("greenhouse:acme", [raw(), raw("2", title="Recruiter")])], settings)
+    dropped = counts.pop("dropped")
     assert counts == {"fetched": 2, "kept": 1, "new": 1, "closed": 0}
     assert session.scalar(select(Job)).title == "Software Engineer Intern"
+    assert dropped["counts"] == {"Excluded title term": 1}
+    assert dropped["examples"][0]["title"] == "Recruiter"
 
 
 def test_second_refresh_adds_no_duplicates(session, settings):

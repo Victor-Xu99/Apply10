@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Weights · Apply10{% endblock %}
+{% block content %}
+<div class="toolbar"><h1>Scoring weights</h1></div>
+{% if saved %}<p class="notice" role="status">Saved to config.yaml and rescored every job.</p>{% endif %}
+<p class="muted lead">Move the sliders to see how the Top {{ top_n }} would change. Nothing is saved until you click Save.
+Each weight counts as its share of the total, so only their sizes compared with each other matter.</p>
+<div class="tune">
+  <form class="card sliders" method="post" action="/tune/save"
+        hx-post="/tune/preview" hx-trigger="input delay:150ms" hx-target="#tune-preview" hx-swap="innerHTML">
+    {% for name, value in weights.items() %}
+    <label class="slider">
+      <span>{{ labels.get(name, name) }} <output id="out-{{ name }}" class="muted">{{ shares[name] }}%</output></span>
+      <input type="range" name="{{ name }}" min="0" max="100" step="1" value="{{ value|round|int }}">
+    </label>
+    {% endfor %}
+    <div class="buttons">
+      <button type="submit" class="primary"{% if demo %} disabled title="Off in demo mode, since it changes your real config.yaml"{% endif %}>Save and rescore</button>
+      <a class="button" href="/tune">Reset</a>
+    </div>
+    {% if demo %}<p class="muted small">Saving is off in demo mode, since it would change your real config.yaml.</p>{% endif %}
+  </form>
+  <div id="tune-preview" aria-live="polite">{% include "_tune_preview.html" %}</div>
+</div>
+{% endblock %}

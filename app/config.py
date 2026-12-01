@@ -117,3 +117,23 @@ def load_settings(root: Path = ROOT) -> Settings:
         companies=_load_yaml(root / "companies.yaml"),
         ratings=load_ratings(root / "company_ratings.csv"),
     )
+
+
+def save_weights(weights: dict[str, float], root: Path = ROOT) -> None:
+    """Write new weights into config.yaml, changing only those numbers so comments and layout stay."""
+    import re
+
+    path = root / "config.yaml"
+    text = path.read_text(encoding="utf-8")
+    start = re.search(r"(?m)^weights:[ \t]*\r?\n", text)
+    if not start:
+        raise ValueError("config.yaml has no weights section")
+    end = re.search(r"(?m)^\S", text[start.end():])
+    block_end = start.end() + (end.start() if end else len(text) - start.end())
+    block = text[start.end():block_end]
+    for name, value in weights.items():
+        number = f"{value:g}"
+        block, found = re.subn(rf"(?m)^([ \t]+{re.escape(name)}:[ \t]*)[-\d.]+", lambda m: m.group(1) + number, block)
+        if not found:
+            raise ValueError(f"config.yaml has no weight named {name}")
+    path.write_text(text[:start.end()] + block + text[block_end:], encoding="utf-8")

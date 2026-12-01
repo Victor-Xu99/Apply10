@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import json
 import logging
+import re
 import threading
 import time
 from pathlib import Path
@@ -23,6 +24,13 @@ class FetchError(Exception):
     def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(message)
         self.status = status
+
+
+def _raise_if_blocked(host: str, response: httpx.Response) -> None:
+    """A bot check page means the site doesn't allow automated requests. Don't retry or work around it."""
+    if response.status_code in {403, 429} and "html" in response.headers.get("content-type", "").lower():
+        if re.search(r"security check|enable javascript|captcha|attention required", response.text[:5000], re.I):
+            raise FetchError(f"{host}: blocked by the site's security check, so it was skipped", response.status_code)
 
 
 class CachedClient:
@@ -111,11 +119,46 @@ class CachedClient:
                     )
                     return data
                 failure = f"{host}: HTTP {response.status_code}"
+                _raise_if_blocked(host, response)
                 if response.status_code not in RETRY_STATUS:
                     raise FetchError(failure, response.status_code)
                 retry_after = response.headers.get("retry-after", "")
                 if retry_after.isdigit():
                     time.sleep(min(int(retry_after), 30))
+            if attempt < self.retries - 1:
+                time.sleep(2**attempt)
+        raise FetchError(failure)
+
+    def post_json(self, url: str, body: dict[str, Any]) -> Any:
+        """POST a JSON body and parse the JSON reply. Cached by URL and body for the cache lifetime."""
+        payload = json.dumps(body, sort_keys=True)
+        path = self._cache_path(f"POST {url} {payload}")
+        cached = self._read_cache(path)
+        if cached and not self.force and time.time() - cached["fetched_at"] < self.ttl:
+            self._count("cache_hits")
+            return json.loads(cached["body"])
+        host = urlsplit(url).netloc
+        failure = f"{host}: no response"
+        for attempt in range(self.retries):
+            self._wait_turn(host)
+            try:
+                response = self._client.post(url, content=payload, headers={
+                    "Content-Type": "application/json", "Accept": "application/json"})
+            except httpx.HTTPError as exc:
+                failure = f"{host}: {type(exc).__name__}"
+            else:
+                if response.status_code < 400:
+                    self._count("network")
+                    try:
+                        data = response.json()
+                    except ValueError as exc:
+                        raise FetchError(f"{host}: response was not JSON") from exc
+                    self._write_cache(path, {"fetched_at": time.time(), "etag": None, "body": response.text})
+                    return data
+                failure = f"{host}: HTTP {response.status_code}"
+                _raise_if_blocked(host, response)
+                if response.status_code not in RETRY_STATUS:
+                    raise FetchError(failure, response.status_code)
             if attempt < self.retries - 1:
                 time.sleep(2**attempt)
         raise FetchError(failure)

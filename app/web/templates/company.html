@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} · Apply10{% endblock %}
+{% block content %}
+<div class="toolbar"><h1>{{ name }}</h1><a href="/companies">All companies</a></div>
+<form class="card company-notes" hx-post="/company/notes" hx-target="#company-saved" hx-swap="innerHTML" hx-trigger="change, submit">
+  <input type="hidden" name="name" value="{{ name }}">
+  <label>Notes <span class="muted small">Interview format, what they asked, how it went</span>
+    <textarea name="notes" rows="5" maxlength="5000">{{ note.notes if note else "" }}</textarea></label>
+  <label>Contacts <span class="muted small">Referrals, recruiters, people you know there</span>
+    <textarea name="contacts" rows="4" maxlength="5000">{{ note.contacts if note else "" }}</textarea></label>
+  <div><button type="submit" class="primary">Save</button> <span id="company-saved" aria-live="polite"></span></div>
+</form>
+
+<h2>Jobs</h2>
+{% if jobs %}
+<table class="jobs">
+  <thead><tr><th>Priority</th><th>Position</th><th>Location</th><th>Status</th><th>Link</th></tr></thead>
+  <tbody>
+  {% for job in jobs %}
+    {% set application = applications.get(job.id) %}
+    <tr>
+      <td data-label="Priority"><span class="score">{{ "%.0f"|format(job.priority) }}</span></td>
+      <td data-label="Position" class="position"><span class="title">{{ job.title }}</span></td>
+      <td data-label="Location">{{ job.location or "Unknown" }}</td>
+      <td data-label="Status">
+        {% if application %}<span class="badge high">{{ stage_labels.get(application.stage, application.stage) }}</span>
+        {% elif job.status == dismissed %}<span class="badge low">Dismissed</span>
+        {% elif job.status == closed %}<span class="badge stale">Possibly closed</span>
+        {% elif job.filter_reason %}<span class="muted small">Filtered out: {{ job.filter_reason }}</span>
+        {% else %}<span class="muted small">Open</span>{% endif %}
+      </td>
+      <td data-label="Link"><a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open<span class="sr-only"> {{ job.title }} (opens in a new tab)</span> ↗</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No jobs from this company are stored.</p>
+{% endif %}
+{% endblock %}

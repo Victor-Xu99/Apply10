@@ -34,6 +34,11 @@ class RawJob:
     scope: str = ""  # Filled in by the runner.
 
 
+class PartialJobs(list):
+    """Returned by a board that stopped before the end of its listings. Its jobs are kept,
+    but jobs missing from it aren't marked closed."""
+
+
 @dataclass
 class Board:
     """One fetchable unit. Closed-job detection works per board, so one failure stays contained."""
@@ -47,6 +52,7 @@ class BoardResult:
     scope: str
     jobs: list[RawJob] = field(default_factory=list)
     error: str | None = None
+    partial: bool = False
 
 
 class Source(ABC):
@@ -90,7 +96,7 @@ def run_sources(
             return BoardResult(board.scope, error=str(exc))
         for job in jobs:
             job.scope = board.scope
-        return BoardResult(board.scope, jobs)
+        return BoardResult(board.scope, list(jobs), partial=isinstance(jobs, PartialJobs))
 
     results: list[BoardResult] = []
     with ThreadPoolExecutor(max_workers=int(settings.fetch.get("workers", 6))) as pool:

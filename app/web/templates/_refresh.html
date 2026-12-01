@@ -1,5 +1,5 @@
 {% if refresh.running %}
-<span class="muted" hx-get="/refresh/status" hx-trigger="every 2s" hx-target="#refresh-status" hx-swap="innerHTML">{{ refresh.message }}</span>
+<span class="muted" hx-get="/refresh/status?seen={{ refresh.seen }}" hx-trigger="every 2s" hx-target="#refresh-status" hx-swap="innerHTML">{{ refresh.message }}</span>
 {% elif refresh.run %}
 <span class="muted">Fetched {{ refresh.run.fetched }} listings: {{ refresh.run.new }} new, {{ refresh.run.closed }} possibly closed.</span>
 {% if refresh.errors %}
@@ -7,4 +7,7 @@
   <ul>{% for error in refresh.errors %}<li>{{ error }}</li>{% endfor %}</ul>
 </details>
 {% endif %}
+{% endif %}
+{% if refresh.next_auto and not refresh.running %}
+<span class="muted next-auto" hx-get="/refresh/status?seen={{ refresh.run.id if refresh.run else 0 }}" hx-trigger="every 60s" hx-target="#refresh-status" hx-swap="innerHTML">Next automatic refresh <time class="local-time" datetime="{{ refresh.next_auto.isoformat() }}Z">{{ refresh.next_auto.strftime("%H:%M") }} UTC</time></span>
 {% endif %}

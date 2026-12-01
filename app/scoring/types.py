@@ -11,6 +11,7 @@ class CriterionScore:
     score: float
     unknown: bool = False
     signals: list[str] = field(default_factory=list)
+    details: dict = field(default_factory=dict)  # Extra fields saved with the breakdown.
 
     @classmethod
     def unknown_score(cls, reason: str) -> "CriterionScore":

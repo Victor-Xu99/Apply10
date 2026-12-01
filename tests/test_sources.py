@@ -93,7 +93,7 @@ def test_keyed_sources_skip_without_keys(settings, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     assert adzuna.AdzunaSource().skip_reason(settings)
     assert usajobs.UsajobsSource().skip_reason(settings)
-    assert len(all_sources()) == 6
+    assert len(all_sources()) == 7
 
 
 def test_one_failed_board_does_not_stop_others(settings):

@@ -1,0 +1,15 @@
+<div id="next-{{ application.job_id }}" class="next-step"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if follow %}
+  <span class="badge {{ 'stale' if follow.kind == 'ghosted' else 'medium' }}" title="{{ follow.hint }}">{{ follow.label }}</span>
+  <button type="button" class="quiet" hx-post="/applied/{{ application.job_id }}/followed-up" hx-target="#next-{{ application.job_id }}" hx-swap="outerHTML">I followed up</button>
+  {% elif waiting is not none and application.stage in ("applied", "assessment", "interview") %}
+  <span class="muted small">{{ waiting }} day{{ "s" if waiting != 1 }} since the last change{% if application.last_follow_up %} (followed up {{ application.last_follow_up }}){% endif %}</span>
+  {% endif %}
+  <label class="interview">
+    <span class="small muted">Interview or assessment</span>
+    <input type="datetime-local" name="interview_at" value="{{ application.interview_at.strftime('%Y-%m-%dT%H:%M') if application.interview_at else '' }}"
+      aria-label="Interview or assessment time for {{ application.job.title if application.job else 'this job' }}"
+      hx-post="/applied/{{ application.job_id }}/interview" hx-trigger="change" hx-target="#next-{{ application.job_id }}" hx-swap="outerHTML">
+  </label>
+  {% if application.interview_at %}<a class="small" href="/applied/{{ application.job_id }}/interview.ics" download>Add to calendar (.ics)</a>{% endif %}
+</div>

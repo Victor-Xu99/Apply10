@@ -1,0 +1,5 @@
+<tbody class="job done">
+  <tr><td colspan="7" role="status">{{ message }} <strong>{{ job.title }}</strong> at {{ job.company }}.
+    {% if undo %}<button type="button" class="quiet" hx-post="/browse/{{ job.id }}/restore" hx-target="closest tbody" hx-swap="outerHTML">Undo</button>
+    {% else %}<a href="/applied">See Applied</a>{% endif %}</td></tr>
+</tbody>

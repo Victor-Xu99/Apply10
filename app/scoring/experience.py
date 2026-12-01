@@ -128,4 +128,4 @@ def score_experience_fit(
         if penalty:
             score -= penalty
             signals.append(f"-{penalty} generic title asking for {years}+ years of experience")
-    return CriterionScore(max(0.0, min(100.0, score)), False, signals)
+    return CriterionScore(max(0.0, min(100.0, score)), False, signals, {"matched": matched, "missing": missing})

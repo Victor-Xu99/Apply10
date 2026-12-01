@@ -82,3 +82,10 @@ ashby:
   - {slug: shieldai, name: Shield AI}
   - {slug: snyk, name: Snyk}
   - {slug: watershed, name: Watershed}
+
+# Workday career sites. Copy the URL of the company's job search page from your browser.
+# Many Workday sites turn away automated requests with a security check. Those boards show up as
+# failed in the refresh notes, and their jobs are left as they were. Run --check-sources to see which work.
+workday: []   # To add sites, replace [] with lines like the ones below, without the #.
+#  - {name: NVIDIA, url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"}
+#  - {name: Salesforce, url: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"}

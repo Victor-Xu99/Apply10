@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Companies · Apply10{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h1>Companies</h1>
+  <form method="get" action="/companies" class="inline"><label class="sr-only" for="cq">Search companies</label>
+    <input id="cq" type="search" name="q" value="{{ q }}" placeholder="Search companies"> <button type="submit">Search</button></form>
+</div>
+<p class="muted lead">Keep notes and contacts, such as referrals and recruiters, for a whole company. Companies with notes come first.</p>
+{% if rows %}
+<table class="jobs">
+  <thead><tr><th>Company</th><th class="num">Open jobs</th><th class="num">Applied</th><th>Notes</th></tr></thead>
+  <tbody>
+  {% for c in rows %}
+    <tr>
+      <td data-label="Company"><a href="/company?name={{ c.name|urlencode }}">{{ c.name }}</a></td>
+      <td data-label="Open jobs" class="num">{{ c.open }}</td>
+      <td data-label="Applied" class="num">{{ c.applied }}</td>
+      <td data-label="Notes">{% if c.noted %}<span class="badge noted">Notes</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No companies match.</p>
+{% endif %}
+{% endblock %}

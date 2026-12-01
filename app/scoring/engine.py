@@ -37,6 +37,7 @@ def combine(parts: dict[str, CriterionScore], weights: dict[str, float]) -> tupl
             "signals": part.signals,
             "weight": round(share * 100, 1),
             "contribution": round(contribution, 1),
+            **part.details,
         }
     return round(priority, 1), breakdown
 
@@ -87,6 +88,15 @@ def score_job(
         breakdown["posting_age"] = age
         priority = max(0.0, round(priority + age["adjustment"], 1))
     return priority, breakdown
+
+
+def reweigh(scores: dict[str, Any], weights: dict[str, float]) -> float:
+    """The priority a stored breakdown would get with other weights. Used to preview weight changes."""
+    parts = {name: item for name, item in (scores or {}).items() if "adjustment" not in item}
+    total = sum(weights.get(name, 0) for name in parts) or 1
+    priority = sum(item["score"] * weights.get(name, 0) / total for name, item in parts.items())
+    priority += sum(item["adjustment"] for item in (scores or {}).values() if "adjustment" in item)
+    return round(max(0.0, priority), 1)
 
 
 def badge(priority: float, cutoffs: dict[str, float]) -> str:

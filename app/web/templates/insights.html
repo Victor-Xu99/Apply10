@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Insights · Apply10{% endblock %}
+{% block content %}
+<div class="toolbar"><h1>Insights</h1></div>
+{% if applications %}
+<section class="card">
+  <h2>How far your applications get</h2>
+  {% set first = stats.funnel[0][1] or 1 %}
+  <table class="funnel">
+    <tbody>
+    {% for name, count in stats.funnel %}
+      <tr><th scope="row">{{ name }}</th><td class="num">{{ count }}</td>
+        <td class="bar-cell"><span class="bar" style="--w: {{ (100 * count / first)|round(1) }}%"></span> {{ (100 * count / first)|round|int }}%</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">“Heard back” counts any reply: an assessment, an interview, an offer or a rejection. An application counts for every stage it ever reached.
+  {% if stats.median_response_days is not none %}Replies came a median of <strong>{{ stats.median_response_days|round|int }} days</strong> after applying ({{ stats.responses_timed }} timed).{% endif %}</p>
+</section>
+
+<section class="card">
+  <h2>Applications per week</h2>
+  <div class="weeks" role="img" aria-label="Applications per week for the last 12 weeks">
+    {% for week, count in stats.weekly %}
+    <div class="week" title="Week of {{ week.strftime('%b %d') }}: {{ count }}">
+      <span class="count">{{ count }}</span>
+      <span class="col-wrap"><span class="col" style="--h: {{ (100 * count / stats.weekly_max)|round(1) }}%"></span></span>
+      <span class="label">{{ week.strftime("%b %d") }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>What gets replies</h2>
+  <p class="muted small">Use this to check the scoring. If High-scored jobs don't reply more often than Low ones, try other weights on the
+    <a href="/tune">Weights</a> page. Groups with fewer than 5 applications are too small to judge, so they're greyed out.</p>
+  <div class="grid">
+  {% for title, rates in stats.breakdowns %}
+    <table class="rates">
+      <caption>{{ title }}</caption>
+      <thead><tr><th>Group</th><th class="num">Applied</th><th class="num">Heard back</th><th class="num">Interview</th></tr></thead>
+      <tbody>
+      {% for r in rates %}
+        <tr{% if r.small %} class="small-sample" title="Too few to judge"{% endif %}><td>{{ r.group }}</td><td class="num">{{ r.applied }}</td>
+          <td class="num">{{ r.heard_pct|round|int }}%</td><td class="num">{{ r.interview_pct|round|int }}%</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% endfor %}
+  </div>
+</section>
+{% else %}
+<p class="empty">Insights appear once you've applied to a few jobs and updated their stages.</p>
+{% endif %}
+
+<section class="card">
+  <h2>Skills your jobs ask for that you don't list</h2>
+  {% if gaps %}
+  <p class="muted small">Across {{ "{:,}".format(eligible) }} eligible jobs. If you already know one of these, add it to <code>skills</code> in profile.yaml and run <code>python run.py --rescore</code>. If you don't, these are the ones most worth learning.</p>
+  <table class="reasons">
+    <thead><tr><th>Skill</th><th class="num">Jobs that name it</th><th>Share of eligible jobs</th></tr></thead>
+    <tbody>
+    {% for skill, count in gaps %}
+      <tr><td>{{ skill }}</td><td class="num">{{ count }}</td>
+        <td><span class="bar" style="--w: {{ (100 * count / eligible)|round(1) }}%"></span> {{ (100 * count / eligible)|round|int }}%</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No gaps found yet. This fills in after a refresh or <code>python run.py --rescore</code>.</p>
+  {% endif %}
+</section>
+{% endblock %}

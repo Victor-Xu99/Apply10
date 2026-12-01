@@ -11,6 +11,7 @@ from app.dedupe import dedupe_key, normalize_company, url_key
 from app.models import STATUS_CLOSED, STATUS_OPEN, Application, Job
 from app.refresh import rescore_all
 from app.sources.base import infer_work_mode
+from app.tracking import record_stage
 
 DEMO_RATINGS = {
     "Northwind Health": Ratings(wlb=9, reputation=8),
@@ -78,8 +79,10 @@ def seed_demo(session: Session, settings: Settings) -> bool:
         )
     session.flush()
     applied = session.scalar(select(Job).where(Job.title == "Software Developer, New Grad"))
-    session.add(Application(job_id=applied.id, applied=True, date_applied=today - timedelta(days=3),
-                            notes="Demo: referred by a friend."))
+    application = Application(job_id=applied.id, applied=True, date_applied=today - timedelta(days=3),
+                              notes="Demo: referred by a friend.", priority_at_apply=applied.priority)
+    record_stage(application, "applied", today - timedelta(days=3))
+    session.add(application)
     session.commit()
     rescore_all(session, settings)
     return True

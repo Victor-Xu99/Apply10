@@ -12,9 +12,12 @@
   <header class="top">
     <strong class="brand">Apply10</strong>
     <nav>
-      <a href="/" {% if active == 'top' %}aria-current="page"{% endif %}>Top {{ top_n|default(10) }}</a>
-      <a href="/applied" {% if active == 'applied' %}aria-current="page"{% endif %}>Applied</a>
-      <a href="/dismissed" {% if active == 'dismissed' %}aria-current="page"{% endif %}>Dismissed</a>
+      {% for href, key, label in [("/", "top", "Top " ~ (top_n|default(10))), ("/jobs", "browse", "All jobs"),
+                                   ("/applied", "applied", "Applied"), ("/insights", "insights", "Insights"),
+                                   ("/companies", "companies", "Companies"), ("/tune", "tune", "Weights"),
+                                   ("/dismissed", "dismissed", "Dismissed")] %}
+      <a href="{{ href }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
     </nav>
     {% if demo %}<span class="demo-tag">Demo data</span>{% endif %}
   </header>

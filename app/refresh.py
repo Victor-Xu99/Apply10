@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -23,8 +24,17 @@ from app.sources.http import CachedClient
 log = logging.getLogger(__name__)
 
 # Lower wins when two sources disagree. ATS boards are the employer's own data.
-SOURCE_RANK = {"greenhouse": 0, "lever": 0, "ashby": 0, "usajobs": 1, "adzuna": 2, "simplify": 3}
+SOURCE_RANK = {"greenhouse": 0, "lever": 0, "ashby": 0, "workday": 0, "usajobs": 1, "adzuna": 2, "simplify": 3}
 _MERGE_FIELDS = ("title", "company", "url", "location", "work_mode", "date_posted", "salary_min", "salary_max", "description")
+
+
+MAX_DROPPED_EXAMPLES = 40  # Per reason, so the Filtered out page stays small.
+
+
+def reason_group(reason: str) -> str:
+    """'Requires 3+ years' and 'Requires 5+ years' count as one reason."""
+    text = re.sub(r"\s*\([^)]*\)", "", reason)
+    return re.sub(r"\d+", "N", text).strip()
 
 
 def _rank(source: str) -> int:
@@ -74,10 +84,13 @@ def ingest(session: Session, results: list[BoardResult], settings: Settings) -> 
     links = {(link.source, link.source_id): link for job in jobs for link in job.links}
 
     now = utcnow()
-    good_scopes = {r.scope for r in results if r.error is None}
+    # A partial fetch adds jobs but can't close any, since a missing job may just be past the last page.
+    good_scopes = {r.scope for r in results if r.error is None and not r.partial}
     raws = [raw for r in results if r.error is None for raw in r.jobs]
     seen: set[tuple[str, str]] = set()
     counts = {"fetched": len(raws), "kept": 0, "new": 0, "closed": 0}
+    dropped: dict[str, Any] = {"counts": {}, "examples": []}
+    examples_per_reason: dict[str, int] = {}
 
     for group in _group_listings(raws):
         values = group.merged()
@@ -96,6 +109,14 @@ def ingest(session: Session, results: list[BoardResult], settings: Settings) -> 
         )
         if job is None:
             if reason:
+                group_name = reason_group(reason)
+                dropped["counts"][group_name] = dropped["counts"].get(group_name, 0) + 1
+                if examples_per_reason.get(group_name, 0) < MAX_DROPPED_EXAMPLES:
+                    examples_per_reason[group_name] = examples_per_reason.get(group_name, 0) + 1
+                    dropped["examples"].append({
+                        "title": values["title"], "company": values.get("company") or "", "url": values["url"],
+                        "location": values.get("location"), "reason": reason, "group": group_name,
+                    })
                 continue  # Never stored, so the database holds only relevant jobs.
             job = Job(source=values["source"], source_id=values["source_id"], title=values["title"],
                       company=values["company"], url=values["url"], url_key="", dedupe_key="", first_seen=now,
@@ -133,6 +154,7 @@ def ingest(session: Session, results: list[BoardResult], settings: Settings) -> 
             counts["closed"] += 1
         job.status = status
     session.commit()
+    counts["dropped"] = dropped
     return counts
 
 
@@ -253,6 +275,7 @@ def run_refresh(
                 counts["fetched"], counts["kept"], counts["new"], counts["closed"]
             )
             run.errors = errors
+            run.dropped = counts["dropped"]
             log.info(
                 "Refresh: %d boards, %d fetched, %d kept, %d new, %d possibly closed, %d notes. HTTP: %s",
                 len(results), run.fetched, run.kept, run.new, run.closed, len(errors), client.stats,
@@ -268,37 +291,118 @@ def run_refresh(
     return run
 
 
+def new_high_jobs(session: Session, settings: Settings, since) -> list[Job]:
+    """Eligible jobs first seen after `since` whose score earns the High badge, best first."""
+    from app.models import Application
+
+    applied_ids = select(Application.job_id).where(Application.applied.is_(True))
+    return session.scalars(
+        select(Job).where(
+            Job.first_seen >= since, Job.status == STATUS_OPEN, Job.filter_reason.is_(None),
+            Job.priority >= settings.badges["high"], Job.id.not_in(applied_ids),
+        ).order_by(Job.priority.desc())
+    ).all()
+
+
 class RefreshManager:
-    """Runs one refresh at a time in the background so the UI stays responsive."""
+    """Runs one refresh at a time in the background so the UI stays responsive.
+
+    With `auto_refresh.every_hours` set in config.yaml, it also refreshes on that schedule while the app
+    is running, and can show a desktop notification when new High-priority jobs turn up.
+    """
 
     def __init__(self, session_factory: sessionmaker[Session], load: Callable[[], Settings],
-                 sources: Callable[[], list[Source]]) -> None:
+                 sources: Callable[[], list[Source]], app_url: str = "http://127.0.0.1:8000/") -> None:
         self._session_factory = session_factory
         self._load = load
         self._sources = sources
+        self._app_url = app_url
         self._lock = threading.Lock()
+        self._stop = threading.Event()
         self.running = False
         self.message = ""
         self.finished_run: RefreshRun | None = None
+        self.next_auto = None  # UTC time of the next scheduled refresh, or None when it's off.
+        self._opened_at = utcnow()
 
-    def start(self) -> bool:
+    def start(self, scheduled: bool = False) -> bool:
         with self._lock:
             if self.running:
                 return False
             self.running = True
-            self.message = "Starting..."
-        threading.Thread(target=self._run, daemon=True).start()
+            self.message = "Starting scheduled refresh..." if scheduled else "Starting..."
+        threading.Thread(target=self._run, args=(scheduled,), daemon=True).start()
         return True
 
     def _set_message(self, message: str) -> None:
         self.message = message
 
-    def _run(self) -> None:
+    def _run(self, scheduled: bool = False) -> None:
         try:
-            self.finished_run = run_refresh(self._session_factory, self._load(), self._sources(),
+            settings = self._load()
+            self.finished_run = run_refresh(self._session_factory, settings, self._sources(),
                                             on_progress=self._set_message)
+            if scheduled:
+                self._notify(settings, self.finished_run)
         except Exception:
             log.exception("Refresh thread failed")
             self.message = "Refresh failed. See the server log."
         finally:
             self.running = False
+
+    def _notify(self, settings: Settings, run: RefreshRun) -> None:
+        cfg = settings.raw.get("auto_refresh") or {}
+        if not cfg.get("notify", True) or not run.new:
+            return
+        from app.notify import new_jobs_message, notify
+
+        with self._session_factory() as session:
+            jobs = [(j.title, j.company) for j in new_high_jobs(session, settings, run.started_at)]
+        if jobs:
+            notify(*new_jobs_message(jobs), self._app_url)
+
+    # ---------- Schedule ----------
+
+    def interval_hours(self) -> float:
+        try:
+            return float((self._load().raw.get("auto_refresh") or {}).get("every_hours") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _last_finished(self):
+        with self._session_factory() as session:
+            return session.scalar(
+                select(RefreshRun.finished_at).where(RefreshRun.finished_at.is_not(None))
+                .order_by(RefreshRun.id.desc()).limit(1)
+            )
+
+    def due_at(self):
+        """When the next scheduled refresh should run, or None when scheduling is off."""
+        hours = self.interval_hours()
+        if hours <= 0:
+            return None
+        last = self._last_finished()
+        # Wait a minute after startup even when overdue, so the app opens quickly.
+        soonest = self._opened_at + timedelta(minutes=1)
+        return max(soonest, last + timedelta(hours=hours)) if last else soonest
+
+    def start_schedule(self) -> threading.Thread:
+        """Check every minute whether a refresh is due. config.yaml edits apply without a restart."""
+        def loop() -> None:
+            while not self._stop.is_set():
+                try:
+                    if not self.running:
+                        self.next_auto = self.due_at()
+                    if self.next_auto and utcnow() >= self.next_auto and not self.running:
+                        log.info("Starting scheduled refresh")
+                        self.start(scheduled=True)
+                except Exception:
+                    log.exception("Refresh schedule check failed")
+                self._stop.wait(60)
+
+        thread = threading.Thread(target=loop, daemon=True, name="apply10-schedule")
+        thread.start()
+        return thread
+
+    def stop_schedule(self) -> None:
+        self._stop.set()

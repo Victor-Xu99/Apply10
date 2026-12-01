@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Filtered out · Apply10{% endblock %}
+{% block content %}
+<div class="toolbar"><h1>What the filters dropped</h1></div>
+<p class="muted lead">These listings failed a hard filter, so they never reach the Top 10. If a reason drops roles you'd want,
+loosen it in <code>config.yaml</code> under <code>filters</code>, then run <code>python run.py --rescore</code> and refresh.
+{% if run %}Counts are from the refresh that finished <time class="local-time" datetime="{{ run.finished_at.isoformat() }}Z">{{ run.finished_at.strftime("%Y-%m-%d %H:%M") }} UTC</time>, plus stored jobs that a later rescore filtered out.{% else %}Refresh once to see counts for new listings.{% endif %}</p>
+
+{% if counts %}
+<table class="reasons">
+  <thead><tr><th>Reason</th><th>Listings</th><th>Share</th></tr></thead>
+  <tbody>
+  {% for name, count in counts %}
+    <tr{% if reason == name %} class="current"{% endif %}>
+      <td><a href="/filtered?reason={{ name|urlencode }}">{{ name }}</a></td>
+      <td class="num">{{ "{:,}".format(count) }}</td>
+      <td><span class="bar" style="--w: {{ (100 * count / total)|round(1) }}%"></span> {{ (100 * count / total)|round|int }}%</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>{% if reason %}Examples: {{ reason }} <a class="small" href="/filtered">Show all</a>{% else %}Examples{% endif %}</h2>
+<p class="muted small">Up to 40 examples are kept per reason from each refresh.</p>
+<table class="jobs">
+  <thead><tr><th>Position</th><th>Location</th><th>Reason</th><th>Link</th></tr></thead>
+  <tbody>
+  {% for e in examples %}
+    <tr>
+      <td data-label="Position" class="position"><span class="title">{{ e.title }}</span><span class="company">{{ e.company }}</span></td>
+      <td data-label="Location">{{ e.location or "Unknown" }}</td>
+      <td data-label="Reason">{{ e.reason }}</td>
+      <td data-label="Link"><a href="{{ e.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open<span class="sr-only"> {{ e.title }} (opens in a new tab)</span> ↗</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if shown_more %}<p class="muted small">{{ shown_more }} more not shown. Pick a reason above to narrow the list.</p>{% endif %}
+{% else %}
+<p class="empty">Nothing has been filtered out yet. Refresh jobs to see what the filters drop.</p>
+{% endif %}
+{% endblock %}

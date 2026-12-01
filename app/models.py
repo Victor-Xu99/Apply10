@@ -86,8 +86,48 @@ class Application(Base):
     date_applied: Mapped[date | None] = mapped_column(Date)
     stage: Mapped[str] = mapped_column(String(20), default="applied", server_default="applied")
     notes: Mapped[str] = mapped_column(Text, default="")
+    interview_at: Mapped[datetime | None] = mapped_column(DateTime)  # Local time of the next interview or assessment.
+    last_follow_up: Mapped[date | None] = mapped_column(Date)
+    priority_at_apply: Mapped[float | None] = mapped_column(Float)  # Kept so Insights can judge the scoring later.
 
     job: Mapped[Job] = relationship(back_populates="application")
+    events: Mapped[list["StageEvent"]] = relationship(
+        back_populates="application", order_by="StageEvent.id", cascade="all, delete-orphan"
+    )
+
+
+class StageEvent(Base):
+    """One stage change of an application, so the app knows when each stage happened."""
+
+    __tablename__ = "stage_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("applications.job_id"), index=True)
+    stage: Mapped[str] = mapped_column(String(20))
+    happened_on: Mapped[date] = mapped_column(Date)
+
+    application: Mapped[Application] = relationship(back_populates="events")
+
+
+class CompanyNote(Base):
+    """Your notes and contacts for a company, shared by all its jobs."""
+
+    __tablename__ = "company_notes"
+
+    company_key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    company: Mapped[str] = mapped_column(String(200))
+    notes: Mapped[str] = mapped_column(Text, default="")
+    contacts: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AppState(Base):
+    """Small settings the app remembers, such as when you last opened the Top 10."""
+
+    __tablename__ = "app_state"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
 
 
 class RefreshRun(Base):
@@ -101,3 +141,5 @@ class RefreshRun(Base):
     new: Mapped[int] = mapped_column(Integer, default=0)
     closed: Mapped[int] = mapped_column(Integer, default=0)
     errors: Mapped[list] = mapped_column(JSON, default=list)
+    # Listings the filters dropped: {"counts": {reason: n}, "examples": [{title, company, url, location, reason}]}
+    dropped: Mapped[dict] = mapped_column(JSON, default=dict)

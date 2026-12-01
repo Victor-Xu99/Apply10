@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}All jobs · Apply10{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h1>All eligible jobs</h1>
+  <span class="muted">{{ "{:,}".format(total) }} match{{ "es" if total != 1 }}</span>
+  <a class="push-right" href="/filtered">What did the filters drop?</a>
+</div>
+<form class="filters" method="get" action="/jobs">
+  <label>Search <input type="search" name="q" value="{{ params.q }}" placeholder="Title or company"></label>
+  <label>Location <input type="search" name="loc" value="{{ params.loc }}" placeholder="City or state"></label>
+  <label>Priority
+    <select name="level">
+      {% for value, label in [("", "Any"), ("high", "High"), ("medium", "Medium"), ("low", "Low")] %}<option value="{{ value }}"{% if params.level == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+  <label>Work mode
+    <select name="mode">
+      <option value="">Any</option>
+      {% for value in modes %}<option value="{{ value }}"{% if params.mode == value %} selected{% endif %}>{{ value|capitalize }}</option>{% endfor %}
+    </select></label>
+  <label>Sort
+    <select name="sort">
+      {% for value, label in [("score", "Score"), ("newest", "Newest posting"), ("pay", "Highest pay"), ("company", "Company")] %}<option value="{{ value }}"{% if params.sort == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+  <label class="check"><input type="checkbox" name="new" value="true"{% if params.new %} checked{% endif %}> New since last visit</label>
+  <button type="submit" class="primary">Apply filters</button>
+  <a href="/jobs">Clear</a>
+</form>
+
+{% if rows %}
+<table class="jobs">
+  <thead>
+    <tr><th>Priority</th><th>Position</th><th>Location</th><th>Posted</th><th>Link</th><th>Applied</th><th><span class="sr-only">Dismiss</span></th></tr>
+  </thead>
+  {% set mode = "browse" %}
+  {% for row in rows %}{% include "_job_rows.html" %}{% endfor %}
+</table>
+{% if pages > 1 %}
+{% set query = params|dictsort|rejectattr(1, "in", ["", False])|list %}
+<nav class="pager" aria-label="Pages">
+  {% if page_no > 1 %}<a href="/jobs?{% for k, v in query %}{{ k }}={{ v|urlencode }}&{% endfor %}page_no={{ page_no - 1 }}">← Previous</a>{% endif %}
+  <span class="muted">Page {{ page_no }} of {{ pages }}</span>
+  {% if page_no < pages %}<a href="/jobs?{% for k, v in query %}{{ k }}={{ v|urlencode }}&{% endfor %}page_no={{ page_no + 1 }}">Next →</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p class="empty">No eligible jobs match these filters.</p>
+{% endif %}
+{% endblock %}

@@ -8,7 +8,9 @@ from app.sources.greenhouse import GreenhouseSource
 from app.sources.lever import LeverSource
 from app.sources.simplify import SimplifySource
 from app.sources.usajobs import UsajobsSource
+from app.sources.workday import WorkdaySource
 
 
 def all_sources() -> list[Source]:
-    return [GreenhouseSource(), LeverSource(), AshbySource(), SimplifySource(), AdzunaSource(), UsajobsSource()]
+    return [GreenhouseSource(), LeverSource(), AshbySource(), SimplifySource(), WorkdaySource(), AdzunaSource(),
+            UsajobsSource()]

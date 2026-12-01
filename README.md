@@ -69,7 +69,9 @@ Generated from `resume/Victor-Xu-Resume.pdf` the first time the app runs. Your e
 - `graduation_date` drops new-grad roles aimed at earlier classes.
 
 ### config.yaml
-- `weights`: how much each criterion counts. They're normalized, so they don't need to total 100.
+- `weights`: how much each criterion counts. They're normalized, so they don't need to total 100. The Weights page can set them for you.
+- `auto_refresh`: how often to refresh while the app runs, and whether to notify you about new High jobs.
+- `follow_up`: the days before **Follow up?** and **Probably ghosted** appear.
 - `badges`: the score cutoffs for High and Medium.
 - `top10`: whether to group a role's cities into one row, and the most rows one company can take.
 - `priority_companies`: companies whose jobs fill the top of the list first, marked with the `label` badge. It's set to Meta, Apple, Amazon, Netflix, Google, Microsoft and NVIDIA (FAANG+), with other names they post under. Set `rank_first: false` to rank everyone by score alone.
@@ -87,6 +89,8 @@ Distances use `data/cities.yaml`. A US city that isn't listed there scores `othe
 ### companies.yaml
 The boards to pull from, grouped by platform. The `slug` is the name in the company's board URL, such as `stripe` in `boards.greenhouse.io/stripe`. Run `--check-sources` after editing. A slug can belong to a different company with a similar name, so look at the jobs it returns.
 
+Workday sites go under `workday` with the URL of the company's job search page, such as `https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite`. Since big companies list thousands of jobs, Apply10 searches each site for `fetch.workday_search_terms` and fetches full postings only for titles that could pass the filters. **Many Workday sites turn away automated requests with a security check.** Apply10 doesn't try to get past it. That board shows as failed in the refresh notes and its jobs stay as they were, so run `--check-sources` to see which sites work. The list is empty by default.
+
 ### company_ratings.csv
 Your own ratings, from Glassdoor, Blind or anywhere else. Blank cells are ignored.
 
@@ -100,9 +104,32 @@ Rows can use commas or tabs, so pasting from a spreadsheet works. Scores run fro
 ### .env
 Optional API keys. Copy `.env.example` to `.env` and fill in the keys you have. A source without a key is skipped.
 
+## Pages
+
+| Page | What it's for |
+|---|---|
+| **Top 10** | The best jobs you haven't handled. Jobs first seen since your last visit get a **New** badge. A visit counts as new after 30 minutes away. |
+| **All jobs** | Every eligible job, with search, filters for priority, work mode and location, and sorting by score, newest, pay or company. **What did the filters drop?** links to the Filtered out page. |
+| **Applied** | Stage, interview time, notes and follow-up nudges for each application. |
+| **Insights** | How far your applications get, applications per week, which groups reply most, and the skills your eligible jobs ask for that aren't on your resume. |
+| **Companies** | Notes and contacts per company, such as referrals and recruiters. Click any company name to open its page. A **Notes** badge marks companies you've written about. |
+| **Weights** | Sliders that preview the Top 10 under other weights. **Save and rescore** writes them to `config.yaml`. It's off in demo mode. |
+| **Filtered out** | Why listings were dropped, with counts and examples from the last refresh, so you can spot a filter that's too strict. |
+
+Clicking a job opens "Why this score?". It also lists the skills the posting names, with the ones on your resume checked.
+
 ## Tracking applications
 
-In the Applied tab, set each application's stage: Applied, Assessment, Interview, Offer, Rejected or Withdrawn. The line at the top counts them, and the CSV export includes the stage. Rechecking a job you unchecked starts it over at Applied.
+In the Applied tab, set each application's stage: Applied, Assessment, Interview, Offer, Rejected or Withdrawn. Each change is recorded with its date, and **History** shows them. The line at the top counts them. Rechecking a job you unchecked starts it over at Applied, and its earlier history is kept.
+
+- **Follow-ups:** an application that's still Applied, Assessment or Interview gets **Follow up?** after 14 days without a change, and **Probably ghosted** when it's still at Applied after 30. **I followed up** resets the clock. Set the days under `follow_up` in `config.yaml`. The Top 10 shows how many need one.
+- **Interviews:** enter an interview or assessment time to list it under **Coming up**. Download one event or all of them as an `.ics` file for any calendar app. Each event has a reminder an hour before.
+- **Score when applied:** each application keeps the score it had when you checked it, so Insights can tell whether High-scored jobs reply more often.
+- **CSV export** includes the stage, interview time, last follow-up, score when applied and the full stage history.
+
+## Automatic refresh
+
+While the app is running it refreshes every `auto_refresh.every_hours` (6 by default), counted from the last refresh, and shows the next time next to **Refresh jobs**. Set it to `0` to turn it off. When a scheduled refresh finds new eligible jobs with a High score, Windows shows a notification, and clicking it opens the app. Turn that off with `auto_refresh.notify: false`. Nothing runs while the app is closed.
 
 ## How scoring works
 
@@ -129,7 +156,7 @@ Listings on other platforms, such as Workday, have no public API, so they stay "
 
 ## Your data is safe
 
-- Refreshing and rescoring never delete jobs, applications, stages, notes or dismissals.
+- Refreshing and rescoring never delete jobs, applications, stages, stage history, notes, company notes or dismissals.
 - **Dismiss** shows an Undo link right away, and the Dismissed page lets you restore a job any time.
 - A job is marked **Possibly closed** only when its own board or repo was fetched successfully and no longer lists it. A failed fetch or a company you removed from `companies.yaml` closes nothing. If the job comes back, it reopens.
 - Schema changes go through Alembic. `run.py` applies them at startup and first copies the database to `backups/`.
@@ -184,6 +211,7 @@ Rules to follow:
 
 - **Active listings only:** `boards()` should return only listings that are still open. Anything missing from a successful fetch of that `scope` counts as gone.
 - **One scope per feed:** give each independent feed its own `scope`, so one failure can't close jobs from another.
+- **Stopped early?** If a board couldn't read every listing, such as when it hit a page limit, return `PartialJobs(jobs)` from `app.sources.base`. Its jobs are saved, but none are marked closed.
 - **Fetch through `client`:** it handles the rate limit, retries and caching for you.
 - **Optional ranking:** add the source to `SOURCE_RANK` in `app/refresh.py` to set which source wins when listings merge. Lower wins.
 
@@ -193,6 +221,7 @@ Rules to follow:
 |---|---|---|
 | Greenhouse, Lever, Ashby | Live | Public job board APIs, driven by `companies.yaml` |
 | SimplifyJobs | Live | `listings.json` on the `dev` branch of `Summer2027-Internships` and `New-Grad-Positions`. Full postings come from Greenhouse, Lever and Ashby where a listing links to them |
+| Workday | Opt-in | Listed in `companies.yaml`. Often blocked by the site's security check. The parser is tested against sample data shaped like Workday's API, since live sites refused automated requests during testing |
 | Adzuna, USAJOBS | Needs keys | Parsers are tested only against sample data written from their docs, not live responses |
 
 ## Layout
@@ -203,7 +232,9 @@ app/sources/      One module per job source, plus the shared HTTP client
 app/scoring/      One module per criterion, plus engine.py to combine them
 app/filters.py    Hard filters
 app/dedupe.py     Normalization used to match jobs
-app/refresh.py    Fetch, merge, close and rescore
+app/refresh.py    Fetch, merge, close and rescore, plus the refresh schedule
+app/tracking.py   Stage history, follow-ups, calendar files and Insights numbers
+app/notify.py     Windows notifications
 app/enrich.py     Full postings for listings that link to a public job board
 app/web/          FastAPI routes, templates and static files
 migrations/       Alembic migrations

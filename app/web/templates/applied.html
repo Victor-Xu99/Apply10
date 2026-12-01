@@ -4,29 +4,47 @@
 <div class="toolbar">
   <h1>Applied</h1>
   <a class="button" href="/applied.csv" download>Export CSV</a>
+  {% if upcoming %}<a class="button" href="/interviews.ics" download>All interviews (.ics)</a>{% endif %}
 </div>
 {% include "_stage_counts.html" %}
+{% if upcoming %}
+<section class="upcoming">
+  <h2>Coming up</h2>
+  <ul>{% for a in upcoming %}<li><strong>{{ a.interview_at.strftime("%a %b %d, %I:%M %p") }}</strong> · {{ stage_labels.get(a.stage, a.stage) }} · {{ a.job.title }} at {{ a.job.company }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if needing %}
+<p class="notice">
+  {% if show == "follow" %}Showing the {{ needing }} application{{ "s" if needing != 1 }} that could use a follow-up. <a href="/applied">Show all</a>
+  {% else %}<a href="/applied?show=follow">{{ needing }} application{{ "s" if needing != 1 }} could use a follow-up</a>{% endif %}
+</p>
+{% endif %}
 {% if rows %}
 <table class="jobs applied">
-  <thead><tr><th>Position</th><th>Link</th><th>Posted</th><th>Applied on</th><th>Stage</th><th>Notes</th><th>Applied</th></tr></thead>
+  <thead><tr><th>Position</th><th>Link</th><th>Applied on</th><th>Stage</th><th>Next step</th><th>Notes</th><th>Applied</th></tr></thead>
   <tbody>
   {% for application in rows %}
     {% set job = application.job %}
     <tr>
       <td data-label="Position" class="position">
         <span class="title">{{ job.title }}</span>
-        <span class="company">{{ job.company }}</span>
+        <span class="company"><a class="company-link" href="/company?name={{ job.company|urlencode }}">{{ job.company }}</a>{% if job.company|company_key in noted %} <span class="badge noted">Notes</span>{% endif %}</span>
         {% if job.status == closed %}<span class="badge stale" title="This job is gone from its source, so the link may no longer work.">Possibly closed</span>{% endif %}
       </td>
       <td data-label="Link"><a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open<span class="sr-only"> {{ job.title }} at {{ job.company }} (opens in a new tab)</span> ↗</a></td>
-      <td data-label="Posted" class="nowrap">{{ job.date_posted or "Unknown" }}</td>
       <td data-label="Applied on" class="nowrap">{{ application.date_applied }}</td>
       <td data-label="Stage">
         <select name="stage" aria-label="Stage for {{ job.title }} at {{ job.company }}" hx-post="/applied/{{ job.id }}/stage" hx-trigger="change" hx-target="#stage-saved-{{ job.id }}" hx-swap="innerHTML">
           {% for value, label in stages.items() %}<option value="{{ value }}"{% if application.stage == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
         <span id="stage-saved-{{ job.id }}" aria-live="polite"></span>
+        {% if application.events|length > 1 %}
+        <details class="history"><summary>History</summary>
+          <ol>{% for e in application.events %}<li>{{ stage_labels.get(e.stage, e.stage) }} <span class="muted">{{ e.happened_on }}</span></li>{% endfor %}</ol>
+        </details>
+        {% endif %}
       </td>
+      <td data-label="Next step">{% with follow=follows[application.job_id], waiting=waiting[application.job_id], oob=False %}{% include "_next_step.html" %}{% endwith %}</td>
       <td data-label="Notes" class="notes">
         <textarea name="notes" rows="2" maxlength="2000" aria-label="Notes for {{ job.title }} at {{ job.company }}" hx-post="/applied/{{ job.id }}/notes" hx-trigger="change" hx-target="#saved-{{ job.id }}" hx-swap="innerHTML">{{ application.notes }}</textarea>
         <span id="saved-{{ job.id }}" aria-live="polite"></span>

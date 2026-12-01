@@ -118,12 +118,16 @@ def main() -> int:
 
         load = lambda: demo_settings(load_settings())  # noqa: E731
         with session_factory() as session:
-            seed_demo(session, load())
+            if not seed_demo(session, load()):
+                rescore_all(session, load())  # Demo jobs are few, so keep their scores current with the code.
         app = create_app(session_factory, load, manager=None, demo=True)
     else:
         from app.sources import all_sources
 
-        manager = RefreshManager(session_factory, load_settings, all_sources)
+        from app.launcher import url_for
+
+        manager = RefreshManager(session_factory, load_settings, all_sources, app_url=url_for(args.port))
+        manager.start_schedule()
         app = create_app(session_factory, load_settings, manager)
 
     log.info("Open http://127.0.0.1:%d", args.port)

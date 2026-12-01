@@ -1,0 +1,18 @@
+<h2>{% if changed %}Top {{ preview|length }} with these weights{% else %}Current Top {{ preview|length }}{% endif %}</h2>
+<ol class="preview">
+{% for row in preview %}
+  <li>
+    <span class="score">{{ "%.0f"|format(row.priority) }}</span> <span class="badge {{ row.badge|lower }}">{{ row.badge }}</span>
+    <span class="title">{{ row.job.title }}</span> <span class="muted">{{ row.job.company }}</span>
+    {% if changed %}
+      {% if row.was is none %}<span class="move up" title="Not in the current list">New</span>
+      {% elif row.was > row.rank %}<span class="move up" title="Was #{{ row.was }}">▲ {{ row.was - row.rank }}</span>
+      {% elif row.was < row.rank %}<span class="move down" title="Was #{{ row.was }}">▼ {{ row.rank - row.was }}</span>{% endif %}
+    {% endif %}
+  </li>
+{% endfor %}
+</ol>
+{% if changed and dropped_out %}
+<p class="muted small">Would drop out: {% for row in dropped_out %}{{ row.job.title }} at {{ row.job.company }}{% if not loop.last %}; {% endif %}{% endfor %}</p>
+{% endif %}
+{% if oob %}{% for name, share in shares.items() %}<output hx-swap-oob="true" id="out-{{ name }}" class="muted">{{ share }}%</output>{% endfor %}{% endif %}

@@ -26,6 +26,16 @@ priority_companies:
   companies: [Meta, Facebook, Apple, Amazon, Amazon Web Services, AWS, Netflix, Google, Google DeepMind,
               Alphabet, YouTube, Microsoft, NVIDIA]
 
+# Refresh in the background while the app is running. 0 turns it off.
+auto_refresh:
+  every_hours: 6
+  notify: true   # Show a Windows notification when a scheduled refresh finds new High-priority jobs.
+
+# Nudges on the Applied page for applications that have gone quiet.
+follow_up:
+  nudge_days: 14   # "Follow up?" after this many days with no change.
+  ghost_days: 30   # "Probably ghosted" when still at Applied after this many days.
+
 # Older postings lose points, since they may be less likely to get a response.
 posting_age:
   grace_days: 60          # No penalty up to this age.
@@ -88,3 +98,6 @@ fetch:
   # Fetch full postings for Simplify listings that link to Greenhouse, Lever or Ashby.
   enrich: true
   enrich_retry_days: 7   # How long to wait before rechecking a posting that wasn't found.
+  # Workday sites are searched for these terms, since big companies list thousands of jobs.
+  workday_search_terms: ["intern", "new grad", "university graduate", "early career", "entry level"]
+  workday_max_pages: 5   # 20 results per page, per term.
