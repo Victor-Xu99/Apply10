@@ -1,0 +1,22 @@
+<div id="letter">
+  {% if error %}
+  <div class="notice" role="alert">{{ error }}{% if error.command %} <code>{{ error.command }}</code>{% endif %}</div>
+  {% endif %}
+  {% if letter and letter.body %}
+  <div class="card">
+    <label>Your letter <span class="muted small">Edits save when you click away</span>
+      <textarea id="letter-body" name="body" rows="26" maxlength="20000" hx-post="/letter/{{ job.id }}/save" hx-trigger="change" hx-target="#letter-saved" hx-swap="innerHTML">
+{{ letter.body }}</textarea></label>
+    <div class="buttons">
+      <button type="button" data-copy="letter-body">Copy</button>
+      <button type="submit">Download Word file</button>
+      {% if letter.previous %}<button type="button" class="quiet" hx-post="/letter/{{ job.id }}/undo" hx-include="#letter-form" hx-target="#letter" hx-swap="outerHTML">Switch to previous draft</button>{% endif %}
+      <span id="letter-saved" aria-live="polite"></span>
+    </div>
+  </div>
+  {% if warnings %}
+  <div class="card"><h2>Check before sending</h2><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  <p class="muted small">Written by {{ model }} on this PC. Small models can overstate things, so check every claim before you send it.</p>
+  {% endif %}
+</div>

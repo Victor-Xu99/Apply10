@@ -31,7 +31,8 @@
         <span class="company"><a class="company-link" href="/company?name={{ job.company|urlencode }}">{{ job.company }}</a>{% if job.company|company_key in noted %} <span class="badge noted">Notes</span>{% endif %}</span>
         {% if job.status == closed %}<span class="badge stale" title="This job is gone from its source, so the link may no longer work.">Possibly closed</span>{% endif %}
       </td>
-      <td data-label="Link"><a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open<span class="sr-only"> {{ job.title }} at {{ job.company }} (opens in a new tab)</span> ↗</a></td>
+      <td data-label="Link"><a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open<span class="sr-only"> {{ job.title }} at {{ job.company }} (opens in a new tab)</span> ↗</a>
+        <a class="letter-link" href="/letter/{{ job.id }}">Cover letter<span class="sr-only"> for {{ job.title }} at {{ job.company }}</span></a></td>
       <td data-label="Applied on" class="nowrap">{{ application.date_applied }}</td>
       <td data-label="Stage">
         <select name="stage" aria-label="Stage for {{ job.title }} at {{ job.company }}" hx-post="/applied/{{ job.id }}/stage" hx-trigger="change" hx-target="#stage-saved-{{ job.id }}" hx-swap="innerHTML">

@@ -171,3 +171,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .tune { grid-template-columns: 1fr; }
   nav { flex-wrap: wrap; gap: .25rem .9rem; }
 }
+
+.letter-link { display: block; font-size: .85rem; margin-top: .2rem; }
+.letter { max-width: 52rem; }
+.letter label { display: flex; flex-direction: column; gap: .25rem; font-weight: 600; }
+.letter label.check { flex-direction: row; align-items: center; gap: .4rem; font-weight: 400; margin-top: .6rem; }
+.letter textarea, .letter input[type="text"] { width: 100%; font: inherit; font-weight: 400; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: .5rem .6rem; }
+.letter .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .75rem; }
+.letter .posting { white-space: pre-line; max-height: 22rem; overflow: auto; }
+.letter ul { margin: 0; padding-left: 1.2rem; }

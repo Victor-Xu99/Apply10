@@ -18,3 +18,17 @@ function showLocalTimes(root) {
 }
 showLocalTimes(document);
 document.addEventListener("htmx:afterSwap", (event) => showLocalTimes(event.target));
+
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-copy]");
+  if (!button) return;
+  const field = document.getElementById(button.dataset.copy);
+  try {
+    await navigator.clipboard.writeText(field.value);
+    button.textContent = "Copied";
+  } catch {
+    field.select();
+    button.textContent = "Press Ctrl+C to copy";
+  }
+  setTimeout(() => { button.textContent = "Copy"; }, 2000);
+});

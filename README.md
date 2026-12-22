@@ -72,6 +72,7 @@ Generated from `resume/Victor-Xu-Resume.pdf` the first time the app runs. Your e
 - `weights`: how much each criterion counts. They're normalized, so they don't need to total 100. The Weights page can set them for you.
 - `auto_refresh`: how often to refresh while the app runs, and whether to notify you about new High jobs.
 - `follow_up`: the days before **Follow up?** and **Probably ghosted** appear.
+- `cover_letter`: the Ollama model that writes cover letters.
 - `badges`: the score cutoffs for High and Medium.
 - `top10`: whether to group a role's cities into one row, and the most rows one company can take.
 - `priority_companies`: companies whose jobs fill the top of the list first, marked with the `label` badge. It's set to Meta, Apple, Amazon, Netflix, Google, Microsoft and NVIDIA (FAANG+), with other names they post under. Set `rank_first: false` to rank everyone by score alone.
@@ -127,6 +128,23 @@ In the Applied tab, set each application's stage: Applied, Assessment, Interview
 - **Score when applied:** each application keeps the score it had when you checked it, so Insights can tell whether High-scored jobs reply more often.
 - **CSV export** includes the stage, interview time, last follow-up, score when applied and the full stage history.
 
+## Cover letters
+
+**Cover letter**, next to a job's Apply link, drafts a letter from your resume PDF and the job description. It runs on your PC through [Ollama](https://ollama.com), so your resume isn't sent anywhere.
+
+1. Install Ollama and leave it running.
+2. Download the model, which is about 6 GB:
+
+   ```bash
+   ollama pull gemma4:e4b-it-qat
+   ```
+
+- **Other models:** set `cover_letter.model` in `config.yaml`. Ollama's cloud models are refused, since they would send your resume off this PC.
+- **Missing descriptions:** when a posting's text isn't saved, paste it in. It's kept with the letter and doesn't change the job's score.
+- **Changes:** edit the letter directly, or write it again with an instruction such as "shorter". **Switch to previous draft** brings back the version before.
+- **Contact details:** your name, phone, email and links come from the top of the resume. The app adds them, not the model.
+- **Check before sending** lists skills and numbers in the letter that aren't on your resume. It can't catch every false claim, so read the whole letter.
+
 ## Automatic refresh
 
 While the app is running it refreshes every `auto_refresh.every_hours` (6 by default), counted from the last refresh, and shows the next time next to **Refresh jobs**. Set it to `0` to turn it off. When a scheduled refresh finds new eligible jobs with a High score, Windows shows a notification, and clicking it opens the app. Turn that off with `auto_refresh.notify: false`. Nothing runs while the app is closed.
@@ -156,7 +174,7 @@ Listings on other platforms, such as Workday, have no public API, so they stay "
 
 ## Your data is safe
 
-- Refreshing and rescoring never delete jobs, applications, stages, stage history, notes, company notes or dismissals.
+- Refreshing and rescoring never delete jobs, applications, stages, stage history, notes, company notes, cover letters or dismissals.
 - **Dismiss** shows an Undo link right away, and the Dismissed page lets you restore a job any time.
 - A job is marked **Possibly closed** only when its own board or repo was fetched successfully and no longer lists it. A failed fetch or a company you removed from `companies.yaml` closes nothing. If the job comes back, it reopens.
 - Schema changes go through Alembic. `run.py` applies them at startup and first copies the database to `backups/`.
@@ -234,6 +252,7 @@ app/filters.py    Hard filters
 app/dedupe.py     Normalization used to match jobs
 app/refresh.py    Fetch, merge, close and rescore, plus the refresh schedule
 app/tracking.py   Stage history, follow-ups, calendar files and Insights numbers
+app/letters.py    Cover letters, written by a local Ollama model
 app/notify.py     Windows notifications
 app/enrich.py     Full postings for listings that link to a public job board
 app/web/          FastAPI routes, templates and static files

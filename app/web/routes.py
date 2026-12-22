@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -17,10 +18,11 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload, sessionmaker
 
+from app import letters
 from app.config import Settings, save_weights
 from app.dedupe import normalize_company
-from app.models import (STAGES, STATUS_CLOSED, STATUS_DISMISSED, STATUS_OPEN, Application, AppState, CompanyNote, Job,
-                        RefreshRun, utcnow)
+from app.models import (STAGES, STATUS_CLOSED, STATUS_DISMISSED, STATUS_OPEN, Application, AppState, CompanyNote,
+                        CoverLetter, Job, RefreshRun, utcnow)
 from app.refresh import RefreshManager, rescore_all
 from app.scoring.engine import LABELS, badge
 from app.top10 import priority_companies, select_top
@@ -557,6 +559,99 @@ def create_app(
             note.notes, note.contacts, note.updated_at = notes[:5000], contacts[:5000], utcnow()
             session.commit()
         return HTMLResponse('<span class="saved">Saved</span>')
+
+    # ---------- Cover letters ----------
+
+    def letter_model() -> str:
+        return str((load_settings().raw.get("cover_letter") or {}).get("model") or letters.DEFAULT_MODEL)
+
+    def save_letter(session: Session, job_id: int, **values: str) -> CoverLetter:
+        letter = session.get(CoverLetter, job_id)
+        if letter is None:
+            letter = CoverLetter(job_id=job_id, body="", previous="", posting="")
+            session.add(letter)
+        for name, value in values.items():
+            setattr(letter, name, value.replace("\r\n", "\n"))
+        letter.updated_at = utcnow()
+        session.commit()
+        return letter
+
+    def letter_context(session: Session, job: Job, error: letters.LetterError | None = None) -> dict:
+        letter = session.get(CoverLetter, job.id)
+        warnings: list[str] = []
+        if letter and letter.body:
+            try:
+                warnings = letters.check_claims(letter.body, letters.read_resume(), load_settings().profile.get("skills") or [],
+                                                job.description or letter.posting)
+            except letters.LetterError as exc:
+                error = error or exc
+        return {"job": job, "letter": letter, "warnings": warnings, "error": error, "model": letter_model()}
+
+    @app.get("/letter/{job_id}", response_class=HTMLResponse)
+    def letter_page(request: Request, job_id: int):
+        with session_factory() as session:
+            job = get_job(session, job_id)
+            note = session.get(CompanyNote, normalize_company(job.company))
+            return page(request, "letter.html", "", has_notes=bool(note and note.notes.strip()),
+                        **letter_context(session, job, letters.problem(letter_model())))
+
+    @app.post("/letter/{job_id}/write", response_class=HTMLResponse)
+    def write_letter(request: Request, job_id: int, body: str = Form(""), posting: str = Form(""),
+                     instruction: str = Form(""), use_notes: bool = Form(False)):
+        with session_factory() as session:
+            job = get_job(session, job_id)
+            # Save first, so a failed draft can't lose your edits or the posting you pasted.
+            values = {"body": body[:20000]}
+            if not job.description:
+                values["posting"] = posting[:40000]
+            letter = save_letter(session, job_id, **values)
+            note = session.get(CompanyNote, normalize_company(job.company)) if use_notes else None
+            details = {"title": job.title, "company": job.company, "posting": job.description or letter.posting,
+                       "notes": note.notes if note else "", "request": instruction, "draft": letter.body}
+        # No database session is held while the model writes, which can take a minute.
+        error = None
+        text = ""
+        try:
+            if not details["posting"].strip():
+                raise letters.LetterError("Paste the job description first, so the letter has something to match.")
+            text = letters.write_letter(model=letter_model(), resume=letters.read_resume(), **details)
+        except letters.LetterError as exc:
+            error = exc
+        with session_factory() as session:
+            if text:
+                save_letter(session, job_id, body=text, previous=details["draft"])
+            return templates.TemplateResponse(request, "_letter.html",
+                                              letter_context(session, get_job(session, job_id), error))
+
+    @app.post("/letter/{job_id}/save", response_class=HTMLResponse)
+    def save_letter_edits(job_id: int, body: str = Form("")):
+        with session_factory() as session:
+            get_job(session, job_id)
+            save_letter(session, job_id, body=body[:20000])
+        return HTMLResponse('<span class="saved">Saved</span>')
+
+    @app.post("/letter/{job_id}/undo", response_class=HTMLResponse)
+    def undo_letter(request: Request, job_id: int, body: str = Form("")):
+        """Swap the draft with the one before it, so doing it twice changes nothing."""
+        with session_factory() as session:
+            job = get_job(session, job_id)
+            letter = session.get(CoverLetter, job_id)
+            if letter and letter.previous:
+                save_letter(session, job_id, body=letter.previous, previous=body[:20000])
+            return templates.TemplateResponse(request, "_letter.html", letter_context(session, job))
+
+    @app.post("/letter/{job_id}/docx")
+    def letter_docx(job_id: int, body: str = Form("")):
+        """Built from the text on the page, so the file always has your latest edits."""
+        with session_factory() as session:
+            job = get_job(session, job_id)
+            if not body.strip():
+                raise HTTPException(400, "The letter is empty")
+            save_letter(session, job_id, body=body[:20000])
+            company = re.sub(r"[^A-Za-z0-9]+", "-", job.company).strip("-") or "letter"
+        return Response(letters.to_docx(body.replace("\r\n", "\n")),
+                        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        headers={"Content-Disposition": f'attachment; filename="Cover-Letter-{company}.docx"'})
 
     # ---------- Weights ----------
 

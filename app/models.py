@@ -121,6 +121,18 @@ class CompanyNote(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class CoverLetter(Base):
+    """Your draft letter for a job. Kept apart from the job, so a refresh can't change it."""
+
+    __tablename__ = "cover_letters"
+
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"), primary_key=True)
+    body: Mapped[str] = mapped_column(Text, default="")
+    previous: Mapped[str] = mapped_column(Text, default="")  # The text the last draft replaced, for undo.
+    posting: Mapped[str] = mapped_column(Text, default="")  # Pasted in when the job has no description.
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class AppState(Base):
     """Small settings the app remembers, such as when you last opened the Top 10."""
 

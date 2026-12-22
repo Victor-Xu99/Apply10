@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Cover letter for {{ job.company }} · Apply10{% endblock %}
+{% block content %}
+<div class="toolbar"><h1>Cover letter</h1></div>
+<p class="lead">{{ job.title }} at <a href="/company?name={{ job.company|urlencode }}">{{ job.company }}</a> · <a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open posting<span class="sr-only"> (opens in a new tab)</span> ↗</a></p>
+<form id="letter-form" class="letter" method="post" action="/letter/{{ job.id }}/docx">
+  {% if job.description %}
+  <details class="card"><summary>Job description</summary><p class="posting">{{ job.description }}</p></details>
+  {% else %}
+  <label class="card">Job description
+    <span class="muted small">This posting's text isn't saved, so copy it from the posting and paste it here.</span>
+    <textarea name="posting" rows="8" maxlength="40000">{{ letter.posting if letter else "" }}</textarea></label>
+  {% endif %}
+  <div class="card">
+    <label>What should it focus on or change? <span class="muted small">Optional, such as “shorter” or “focus on my data work”</span>
+      <input type="text" name="instruction" maxlength="500" autocomplete="off"></label>
+    {% if has_notes %}<label class="check"><input type="checkbox" name="use_notes" value="true" checked> Use my notes on {{ job.company }}</label>{% endif %}
+    <div class="buttons">
+      <button type="button" class="primary" hx-post="/letter/{{ job.id }}/write" hx-include="#letter-form" hx-target="#letter" hx-swap="outerHTML" hx-indicator="#writing" hx-disabled-elt="#letter-form button, #letter-form textarea">Write letter</button>
+      <span id="writing" class="muted small htmx-indicator" role="status">Writing on this PC. This can take a minute or more.</span>
+    </div>
+  </div>
+  {% include "_letter.html" %}
+</form>
+{% endblock %}

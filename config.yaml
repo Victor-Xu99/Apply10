@@ -36,6 +36,11 @@ follow_up:
   nudge_days: 14   # "Follow up?" after this many days with no change.
   ghost_days: 30   # "Probably ghosted" when still at Applied after this many days.
 
+# Cover letters are written by a model running in Ollama on this PC. Cloud models are refused.
+# Install a model with `ollama pull <name>`. Smaller ones, such as qwen3.5:4b, are faster but write less well.
+cover_letter:
+  model: gemma4:e4b-it-qat
+
 # Older postings lose points, since they may be less likely to get a response.
 posting_age:
   grace_days: 60          # No penalty up to this age.
