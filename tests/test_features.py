@@ -32,7 +32,7 @@ def ctx(tmp_path, settings):
     load = lambda: demo_settings(settings)  # noqa: E731
     with factory() as session:
         seed_demo(session, load())
-    yield TestClient(create(factory, load)), factory
+    yield TestClient(create(factory, load), base_url="http://127.0.0.1"), factory
     engine.dispose()
 
 
@@ -159,7 +159,7 @@ def test_tune_pages(ctx, monkeypatch, settings):
     saved = {}
     monkeypatch.setattr(routes, "save_weights", lambda weights: saved.update(weights))
     real = routes.create_app(factory, lambda: demo_settings(settings), manager=None, demo=False)
-    response = TestClient(real).post("/tune/save", data={"salary": 50}, follow_redirects=False)
+    response = TestClient(real, base_url="http://127.0.0.1").post("/tune/save", data={"salary": 50}, follow_redirects=False)
     assert response.status_code == 303 and saved["salary"] == 50 and saved["location"] == 8
 
 

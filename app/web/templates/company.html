@@ -29,7 +29,7 @@
         {% elif job.filter_reason %}<span class="muted small">Filtered out: {{ job.filter_reason }}</span>
         {% else %}<span class="muted small">Open</span>{% endif %}
       </td>
-      <td data-label="Link"><a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open<span class="sr-only"> {{ job.title }} (opens in a new tab)</span> ↗</a></td>
+      <td data-label="Link">{% if job.url %}<a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open<span class="sr-only"> {{ job.title }} (opens in a new tab)</span> ↗</a>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

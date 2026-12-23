@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Answers · Apply10{% endblock %}
+{% block content %}
+<div class="toolbar"><h1>Answers for applications</h1>{% if saved %}<span class="saved" role="status">Saved</span>{% endif %}</div>
+<p class="lead">Fill application enters these on Greenhouse, Ashby and Lever forms. They stay on this PC until they're entered in a form. Questions with a blank answer here are left for you.</p>
+<section class="card" id="setup">
+  <div id="extension-on" hidden>The browser extension is on.</div>
+  <div id="extension-off">
+    <h2>Turn on the browser extension</h2>
+    <ol>
+      <li>Open <code>chrome://extensions</code> in Chrome, or <code>edge://extensions</code> in Edge.</li>
+      <li>Turn on <strong>Developer mode</strong>.</li>
+      <li>Click <strong>Load unpacked</strong> and choose this folder: <code>{{ extension_dir }}</code></li>
+      <li>Reload this page.</li>
+    </ol>
+  </div>
+</section>
+{% if never_saved %}<p class="notice">These come from your resume. Check them, answer the eligibility questions, then save.</p>{% endif %}
+<form class="answers" method="post" action="/answers">
+  {% for title, fields in sections %}
+  <fieldset class="card"><legend>{{ title }}</legend>
+    {% for name, label, kind, hint in fields %}
+    <label>{{ label }}{% if hint %} <span class="muted small">{{ hint }}</span>{% endif %}
+      {% if kind == "yesno" %}
+      <select name="{{ name }}">{% for value, text in [("", "Leave for me"), ("Yes", "Yes"), ("No", "No")] %}<option value="{{ value }}"{% if answers.get(name, "") == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+      {% else %}<input type="text" name="{{ name }}" value="{{ answers.get(name, "") }}" maxlength="300">{% endif %}
+    </label>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+  <fieldset class="card wide"><legend>Your own answers</legend>
+    <label>One per line: words from the question = your answer <span class="muted small">These win over everything above. For example: name pronunciation = VIK-ter</span>
+      <textarea name="custom" rows="6" maxlength="8000">{{ answers.get("custom", "") }}</textarea></label>
+    <p class="muted small">Questions about gender, race, disability, veteran status and similar are always left for you, unless you add them here.</p>
+  </fieldset>
+  <div><button type="submit" class="primary">Save answers</button></div>
+</form>
+{% endblock %}

@@ -35,7 +35,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 1.25rem; }
 .errors ul { margin: .25rem 0 0; padding-left: 1.2rem; max-height: 14rem; overflow: auto; }
 
 button, .button { font: inherit; cursor: pointer; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: .35rem .75rem; text-decoration: none; }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 button.quiet { color: var(--muted); font-size: .85rem; padding: .2rem .5rem; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -180,3 +180,15 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .letter .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .75rem; }
 .letter .posting { white-space: pre-line; max-height: 22rem; overflow: auto; }
 .letter ul { margin: 0; padding-left: 1.2rem; }
+
+form.fill { margin: .3rem 0 0; }
+.toolbar form.fill { margin: 0; }
+.answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 0 1rem; align-items: start; }
+.answers fieldset { display: flex; flex-direction: column; gap: .7rem; min-width: 0; }
+.answers .wide, .answers > div { grid-column: 1 / -1; }
+.answers legend { font-weight: 700; padding: 0 .3rem; }
+.answers label { display: flex; flex-direction: column; gap: .2rem; }
+.answers input, .answers textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: .3rem .45rem; }
+#setup ol { margin: 0; padding-left: 1.3rem; }
+
+.pay-range { display: grid; grid-template-columns: 1fr 1fr auto; gap: .6rem; }

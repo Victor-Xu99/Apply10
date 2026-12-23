@@ -57,6 +57,13 @@ class Job(Base):
     application: Mapped["Application | None"] = relationship(back_populates="job", uselist=False)
     links: Mapped[list["JobLink"]] = relationship(back_populates="job")
 
+    @property
+    def apply_url(self) -> str | None:
+        """The application form Apply10 can fill, or None."""
+        from app.autofill import apply_url
+
+        return apply_url(self)
+
 
 class JobLink(Base):
     """One listing of a job on one source. A job can be listed on several."""

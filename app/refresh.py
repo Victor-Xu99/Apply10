@@ -223,19 +223,23 @@ def enrich_missing(
     return counts
 
 
+def rescore_job(job: Job, settings: Settings) -> None:
+    job.filter_reason = filter_reason(
+        title=job.title, description=job.description, location=job.location, meta=job.meta or {},
+        cfg=settings.filters, profile=settings.profile,
+    )
+    job.priority, job.scores = score_job(
+        title=job.title, company=job.company, description=job.description, location=job.location,
+        work_mode=job.work_mode, salary_min=job.salary_min, salary_max=job.salary_max, settings=settings,
+        meta=job.meta, date_posted=job.date_posted,
+    )
+
+
 def rescore_all(session: Session, settings: Settings) -> int:
     """Rerun filters and scores on every stored job, so config edits take effect."""
     jobs = session.scalars(select(Job)).all()
     for job in jobs:
-        job.filter_reason = filter_reason(
-            title=job.title, description=job.description, location=job.location, meta=job.meta or {},
-            cfg=settings.filters, profile=settings.profile,
-        )
-        job.priority, job.scores = score_job(
-            title=job.title, company=job.company, description=job.description, location=job.location,
-            work_mode=job.work_mode, salary_min=job.salary_min, salary_max=job.salary_max, settings=settings,
-            meta=job.meta, date_posted=job.date_posted,
-        )
+        rescore_job(job, settings)
     session.commit()
     return len(jobs)
 

@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Apply10 autofill",
+  "version": "1.0",
+  "description": "Fills Greenhouse, Ashby and Lever applications from Apply10 on this PC. You review and submit.",
+  "minimum_chrome_version": "116",
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1/*", "http://localhost/*"],
+      "js": ["hello.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://job-boards.greenhouse.io/*",
+        "https://boards.greenhouse.io/*",
+        "https://jobs.lever.co/*",
+        "https://jobs.ashbyhq.com/*"
+      ],
+      "js": ["fill.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

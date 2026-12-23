@@ -114,6 +114,7 @@ Optional API keys. Copy `.env.example` to `.env` and fill in the keys you have. 
 | **Applied** | Stage, interview time, notes and follow-up nudges for each application. |
 | **Insights** | How far your applications get, applications per week, which groups reply most, and the skills your eligible jobs ask for that aren't on your resume. |
 | **Companies** | Notes and contacts per company, such as referrals and recruiters. Click any company name to open its page. A **Notes** badge marks companies you've written about. |
+| **Answers** | Your details and answers for filling in applications. |
 | **Weights** | Sliders that preview the Top 10 under other weights. **Save and rescore** writes them to `config.yaml`. It's off in demo mode. |
 | **Filtered out** | Why listings were dropped, with counts and examples from the last refresh, so you can spot a filter that's too strict. |
 
@@ -122,6 +123,8 @@ Clicking a job opens "Why this score?". It also lists the skills the posting nam
 ## Tracking applications
 
 In the Applied tab, set each application's stage: Applied, Assessment, Interview, Offer, Rejected or Withdrawn. Each change is recorded with its date, and **History** shows them. The line at the top counts them. Rechecking a job you unchecked starts it over at Applied, and its earlier history is kept.
+
+**Manual Add** records an application to a job Apply10 didn't find. Only the title and company are required. You can also save the link, location, pay, stage, how you found it, an application ID, a status page link, a contact, notes and the job description. If Apply10 already has the job, it marks that one as applied instead. If a later refresh finds a job you added, the board's details take over and your stage, dates and notes stay. **Edit** changes or deletes an application you added.
 
 - **Follow-ups:** an application that's still Applied, Assessment or Interview gets **Follow up?** after 14 days without a change, and **Probably ghosted** when it's still at Applied after 30. **I followed up** resets the clock. Set the days under `follow_up` in `config.yaml`. The Top 10 shows how many need one.
 - **Interviews:** enter an interview or assessment time to list it under **Coming up**. Download one event or all of them as an `.ics` file for any calendar app. Each event has a reminder an hour before.
@@ -144,6 +147,21 @@ In the Applied tab, set each application's stage: Applied, Assessment, Interview
 - **Changes:** edit the letter directly, or write it again with an instruction such as "shorter". **Switch to previous draft** brings back the version before.
 - **Contact details:** your name, phone, email and links come from the top of the resume. The app adds them, not the model.
 - **Check before sending** lists skills and numbers in the letter that aren't on your resume. It can't catch every false claim, so read the whole letter.
+
+## Filling applications
+
+**Fill application** opens a job's form in your browser and fills it in. You check it and submit it yourself. It works on Greenhouse, Ashby and Lever, and the button only shows on jobs it supports.
+
+1. Open the **Answers** page, check what came from your resume, answer the eligibility questions and save.
+2. In Chrome or Edge, open `chrome://extensions` or `edge://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and choose this project's `extension` folder. After the extension's files change, click its reload button there.
+
+- **It never submits** and never ticks a checkbox, since those are often agreements.
+- **Left for you:** the panel on the form lists required questions it didn't answer and outlines them in red. Work authorization and sponsorship are answered only when your saved answers fit the wording exactly. Gender, race, disability and veteran questions are always left, unless you add them under **Your own answers**.
+- **Drafts:** open questions such as "Why us?" are drafted by the local model and outlined in amber. Edit them before you submit.
+- **Files:** it attaches your resume, plus the cover letter if you've written one for that job. Some sites upload files as soon as they're attached, and Ashby saves what's entered as you go, before you submit.
+- **Known gap:** Greenhouse's city search box is left for you.
+- **Privacy:** the extension runs only on those three sites and Apply10's own pages. Each click makes a token that lasts an hour, and Apply10 gives out your details only to a request with that token.
 
 ## Automatic refresh
 
@@ -178,6 +196,7 @@ Listings on other platforms, such as Workday, have no public API, so they stay "
 - **Dismiss** shows an Undo link right away, and the Dismissed page lets you restore a job any time.
 - A job is marked **Possibly closed** only when its own board or repo was fetched successfully and no longer lists it. A failed fetch or a company you removed from `companies.yaml` closes nothing. If the job comes back, it reopens.
 - Schema changes go through Alembic. `run.py` applies them at startup and first copies the database to `backups/`.
+- Apply10 accepts connections only from this PC, and only at `127.0.0.1` or `localhost`, so other websites can't read its pages. Your details aren't encrypted, so anyone using your Windows account can read them.
 - Everything is stored in `jobs.db`. Back up that file to keep your history.
 
 To change the schema, edit `app/models.py`, then generate a migration:
@@ -252,6 +271,8 @@ app/filters.py    Hard filters
 app/dedupe.py     Normalization used to match jobs
 app/refresh.py    Fetch, merge, close and rescore, plus the refresh schedule
 app/tracking.py   Stage history, follow-ups, calendar files and Insights numbers
+app/autofill.py   Which answer goes in which application field
+extension/        Browser extension that fills the forms
 app/letters.py    Cover letters, written by a local Ollama model
 app/notify.py     Windows notifications
 app/enrich.py     Full postings for listings that link to a public job board

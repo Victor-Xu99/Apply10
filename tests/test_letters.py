@@ -63,7 +63,7 @@ def ctx(tmp_path, settings, ollama):
     with factory() as session:
         seed_demo(session, demo_settings(settings))
         job_id = session.scalar(select(Job.id).where(Job.company == "Lumen Ledger"))
-    yield TestClient(create_app(factory, lambda: settings, manager=None, demo=True)), factory, job_id
+    yield TestClient(create_app(factory, lambda: settings, manager=None, demo=True), base_url="http://127.0.0.1"), factory, job_id
     engine.dispose()
 
 

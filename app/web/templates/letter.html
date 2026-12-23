@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Cover letter for {{ job.company }} · Apply10{% endblock %}
 {% block content %}
-<div class="toolbar"><h1>Cover letter</h1></div>
-<p class="lead">{{ job.title }} at <a href="/company?name={{ job.company|urlencode }}">{{ job.company }}</a> · <a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open posting<span class="sr-only"> (opens in a new tab)</span> ↗</a></p>
+<div class="toolbar"><h1>Cover letter</h1>{% if job.apply_url %}<form class="fill" method="post" action="/autofill/{{ job.id }}/start" target="_blank"><button type="submit">Fill application<span class="sr-only"> for {{ job.title }} at {{ job.company }} (opens in a new tab)</span></button></form>{% endif %}</div>
+<p class="lead">{{ job.title }} at <a href="/company?name={{ job.company|urlencode }}">{{ job.company }}</a>{% if job.url %} · <a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open posting<span class="sr-only"> (opens in a new tab)</span> ↗</a>{% endif %}</p>
 <form id="letter-form" class="letter" method="post" action="/letter/{{ job.id }}/docx">
   {% if job.description %}
   <details class="card"><summary>Job description</summary><p class="posting">{{ job.description }}</p></details>

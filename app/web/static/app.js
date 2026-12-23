@@ -32,3 +32,19 @@ document.addEventListener("click", async (event) => {
   }
   setTimeout(() => { button.textContent = "Copy"; }, 2000);
 });
+
+// The extension marks Apply10's pages when it's on. Without it, explain the setup instead of opening an empty form.
+const extensionOn = () => document.documentElement.dataset.apply10Extension === "on";
+document.addEventListener("submit", (event) => {
+  if (!event.target.matches("form.fill") || extensionOn()) return;
+  event.preventDefault();
+  window.location.href = "/answers#setup";
+});
+function showExtensionState() {
+  const on = document.getElementById("extension-on");
+  if (!on) return;
+  on.hidden = !extensionOn();
+  document.getElementById("extension-off").hidden = extensionOn();
+}
+showExtensionState();
+document.addEventListener("apply10-extension", showExtensionState);

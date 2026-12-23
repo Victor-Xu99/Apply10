@@ -3,9 +3,12 @@
 {% block content %}
 <div class="toolbar">
   <h1>Applied</h1>
+  <a class="button primary" href="/applied/new">Manual Add</a>
   <a class="button" href="/applied.csv" download>Export CSV</a>
   {% if upcoming %}<a class="button" href="/interviews.ics" download>All interviews (.ics)</a>{% endif %}
 </div>
+{% if added == "new" %}<p class="undo" role="status">Application added.</p>
+{% elif added == "existing" %}<p class="undo" role="status">Apply10 already had this job, so it kept the job's own details and marked it as applied.</p>{% endif %}
 {% include "_stage_counts.html" %}
 {% if upcoming %}
 <section class="upcoming">
@@ -30,8 +33,12 @@
         <span class="title">{{ job.title }}</span>
         <span class="company"><a class="company-link" href="/company?name={{ job.company|urlencode }}">{{ job.company }}</a>{% if job.company|company_key in noted %} <span class="badge noted">Notes</span>{% endif %}</span>
         {% if job.status == closed %}<span class="badge stale" title="This job is gone from its source, so the link may no longer work.">Possibly closed</span>{% endif %}
+        {% set meta = job.meta or {} %}
+        {% if meta.found_via or meta.application_id %}<span class="also">{% if meta.found_via %}Found via {{ meta.found_via }}{% endif %}{% if meta.found_via and meta.application_id %} · {% endif %}{% if meta.application_id %}ID {{ meta.application_id }}{% endif %}</span>{% endif %}
+        {% if job.id in manual_ids %}<a class="small" href="/applied/{{ job.id }}/edit">Edit<span class="sr-only"> {{ job.title }} at {{ job.company }}</span></a>{% endif %}
       </td>
-      <td data-label="Link"><a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open<span class="sr-only"> {{ job.title }} at {{ job.company }} (opens in a new tab)</span> ↗</a>
+      <td data-label="Link">{% if job.url %}<a href="{{ job.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open<span class="sr-only"> {{ job.title }} at {{ job.company }} (opens in a new tab)</span> ↗</a>{% endif %}
+        {% if meta.portal %}<a class="letter-link" href="{{ meta.portal|safe_url }}" target="_blank" rel="noopener noreferrer">Status page<span class="sr-only"> for {{ job.title }} at {{ job.company }} (opens in a new tab)</span> ↗</a>{% endif %}
         <a class="letter-link" href="/letter/{{ job.id }}">Cover letter<span class="sr-only"> for {{ job.title }} at {{ job.company }}</span></a></td>
       <td data-label="Applied on" class="nowrap">{{ application.date_applied }}</td>
       <td data-label="Stage">
@@ -56,6 +63,6 @@
   </tbody>
 </table>
 {% else %}
-<p class="empty">Nothing here yet. Check “Applied” on a job in the Top 10.</p>
+<p class="empty">Nothing here yet. Check “Applied” on a job in the Top 10, or use Manual Add for one Apply10 didn't find.</p>
 {% endif %}
 {% endblock %}

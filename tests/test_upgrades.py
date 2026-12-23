@@ -220,7 +220,7 @@ def ctx(tmp_path, settings):
     load = lambda: demo_settings(settings)  # noqa: E731
     with factory() as db:
         seed_demo(db, load())
-    yield TestClient(create_app(factory, load, manager=None, demo=True)), factory
+    yield TestClient(create_app(factory, load, manager=None, demo=True), base_url="http://127.0.0.1"), factory
     engine.dispose()
 
 

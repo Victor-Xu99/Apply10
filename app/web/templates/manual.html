@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% set heading = "Edit application" if job else "Add an application" %}
+{% block title %}{{ heading }} · Apply10{% endblock %}
+{% macro field(name, label, hint="", type="text", attrs="") %}
+<label>{{ label }}{% if hint %} <span class="muted small">{{ hint }}</span>{% endif %}
+  <input type="{{ type }}" name="{{ name }}" value="{{ values.get(name, "") }}" {{ attrs|safe }}></label>
+{% endmacro %}
+{% macro choices(name, options) %}
+<select name="{{ name }}">{% for value, text in options %}<option value="{{ value }}"{% if values.get(name, "") == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+{% endmacro %}
+{% block content %}
+<div class="toolbar"><h1>{{ heading }}</h1><a href="/applied">Back to Applied</a></div>
+{% if not job %}<p class="lead">For applications Apply10 didn't find. Only the title and company are required.</p>{% endif %}
+{% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+<form class="answers" method="post" action="{{ "/applied/" ~ job.id ~ "/edit" if job else "/applied/new" }}">
+  <fieldset class="card"><legend>Job</legend>
+    {{ field("title", "Job title", attrs='required maxlength="300"') }}
+    {{ field("company", "Company", attrs='required maxlength="200"') }}
+    {{ field("url", "Job link", attrs='maxlength="2000"') }}
+    {{ field("location", "Location", "Such as Boston, MA or Remote", attrs='maxlength="500"') }}
+    <label>Work mode {{ choices("work_mode", [("", "Not sure"), ("remote", "Remote"), ("hybrid", "Hybrid"), ("onsite", "Onsite")]) }}</label>
+    <div class="pay-range">
+      {{ field("pay_min", "Pay from") }}
+      {{ field("pay_max", "Pay to") }}
+      <label>Per {{ choices("pay_unit", [("year", "Year"), ("hour", "Hour")]) }}</label>
+    </div>
+  </fieldset>
+  <fieldset class="card"><legend>Application</legend>
+    {{ field("date_applied", "Date applied", type="date", attrs='max="' ~ today ~ '"') }}
+    {% if not job %}
+    <label>Stage {{ choices("stage", stages.items()) }}</label>
+    {{ field("stage_date", "Date of the latest update", "If it's past Applied. Blank means today", "date", 'max="' ~ today ~ '"') }}
+    {{ field("interview_at", "Interview or assessment time", type="datetime-local") }}
+    {% endif %}
+    {{ field("found_via", "How you found it", attrs='list="found-via" maxlength="300"') }}
+    <datalist id="found-via">{% for name in found_via %}<option value="{{ name }}">{% endfor %}</datalist>
+    {{ field("application_id", "Job or application ID", attrs='maxlength="300"') }}
+    {{ field("portal", "Status page link", "Where you check on your application", attrs='maxlength="2000"') }}
+  </fieldset>
+  <fieldset class="card"><legend>Details</legend>
+    <label>{{ "Add a contact" if job else "Contact" }} <span class="muted small">A recruiter or referral. Saved on the company's page</span>
+      <textarea name="contact" rows="2" maxlength="1000">{{ values.get("contact", "") }}</textarea></label>
+    {% if not job %}<label>Notes <span class="muted small">Such as which resume you sent</span>
+      <textarea name="notes" rows="3" maxlength="2000">{{ values.get("notes", "") }}</textarea></label>{% endif %}
+    <label>Job description <span class="muted small">Used for the score and cover letters. Worth saving, since postings disappear</span>
+      <textarea name="description" rows="8" maxlength="40000">{{ values.get("description", "") }}</textarea></label>
+  </fieldset>
+  <div class="buttons"><button type="submit" class="primary">{{ "Save changes" if job else "Add application" }}</button></div>
+</form>
+{% if job %}
+<form method="post" action="/applied/{{ job.id }}/delete" onsubmit="return confirm('Delete this application, its history and its cover letter? This can\'t be undone.')">
+  <button type="submit" class="quiet">Delete application</button>
+</form>
+{% endif %}
+{% endblock %}

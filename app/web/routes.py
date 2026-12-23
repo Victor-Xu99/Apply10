@@ -1,6 +1,7 @@
 """FastAPI app: Top 10, browse, Applied, Insights, companies, weights and refresh controls."""
 from __future__ import annotations
 
+import base64
 import csv
 import io
 import math
@@ -12,13 +13,14 @@ from typing import Callable
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload, sessionmaker
 
-from app import letters
+from app import autofill, letters, manual
 from app.config import Settings, save_weights
 from app.dedupe import normalize_company
 from app.models import (STAGES, STATUS_CLOSED, STATUS_DISMISSED, STATUS_OPEN, Application, AppState, CompanyNote,
@@ -82,11 +84,21 @@ def create_app(
     templates.env.globals["stage_labels"] = STAGES
 
     @app.middleware("http")
-    async def reject_cross_site_posts(request: Request, call_next):
+    async def reject_other_sites(request: Request, call_next):
+        # Another website can point its own address at this PC (DNS rebinding) and then read these pages as its own.
+        # The browser still sends that site's address as the host, so answer only to this PC's own names.
+        try:
+            host = urlsplit(f"//{request.headers.get('host', '')}").hostname
+        except ValueError:
+            host = None
+        if host not in LOCAL_HOSTS:
+            return JSONResponse({"detail": "Open Apply10 at http://127.0.0.1"}, status_code=403)
         # There's no login, so stop other websites from posting to this local server.
         if request.method not in {"GET", "HEAD"}:
             origin = request.headers.get("origin")
-            if origin and urlsplit(origin).hostname not in {h.strip("[]") for h in LOCAL_HOSTS}:
+            # The Fill application extension calls these from its own origin. They need a token instead.
+            extension = (origin or "").startswith("chrome-extension://") and request.url.path.startswith("/autofill/api/")
+            if origin and not extension and urlsplit(origin).hostname not in {h.strip("[]") for h in LOCAL_HOSTS}:
                 return JSONResponse({"detail": "Cross-site request rejected"}, status_code=403)
         return await call_next(request)
 
@@ -383,7 +395,7 @@ def create_app(
         return application
 
     @app.get("/applied", response_class=HTMLResponse)
-    def applied_page(request: Request, show: str = ""):
+    def applied_page(request: Request, show: str = "", added: str = ""):
         settings_now = load_settings()
         cfg = settings_now.raw.get("follow_up")
         with session_factory() as session:
@@ -396,7 +408,59 @@ def create_app(
             return page(request, "applied.html", "applied", rows=shown, closed=STATUS_CLOSED, stages=STAGES,
                         stage_counts=stage_counts(rows), follows=follows, needing=needing, show=show,
                         waiting={a.job_id: days_waiting(a) for a in rows}, upcoming=upcoming,
-                        noted=noted_companies(session))
+                        noted=noted_companies(session), added=added,
+                        manual_ids={a.job_id for a in rows if manual.is_manual(a.job)})
+
+    # ---------- Applications added by hand ----------
+
+    def manual_form(request: Request, values: dict, job: Job | None = None, error: str = "") -> HTMLResponse:
+        response = page(request, "manual.html", "applied", values=values, job=job, error=error, stages=STAGES,
+                        found_via=manual.FOUND_VIA, today=date.today())
+        response.status_code = 400 if error else 200
+        return response
+
+    def get_manual(session: Session, job_id: int) -> Job:
+        job = get_job(session, job_id)
+        if not manual.is_manual(job):
+            raise HTTPException(400, "Only applications you added by hand can be edited or deleted")
+        return job
+
+    @app.get("/applied/new", response_class=HTMLResponse)
+    def new_application(request: Request):
+        return manual_form(request, {"date_applied": str(date.today())})
+
+    @app.post("/applied/new", response_class=HTMLResponse)
+    async def add_application(request: Request):
+        form = dict(await request.form())
+        with session_factory() as session:
+            try:
+                _, existing = manual.add(session, manual.read_form(form), load_settings())
+            except manual.FormError as exc:
+                return manual_form(request, form, error=str(exc))
+        return RedirectResponse(f"/applied?added={'existing' if existing else 'new'}", status_code=303)
+
+    @app.get("/applied/{job_id}/edit", response_class=HTMLResponse)
+    def edit_application(request: Request, job_id: int):
+        with session_factory() as session:
+            job = get_manual(session, job_id)
+            return manual_form(request, manual.form_values(job), job)
+
+    @app.post("/applied/{job_id}/edit", response_class=HTMLResponse)
+    async def save_application(request: Request, job_id: int):
+        form = dict(await request.form())
+        with session_factory() as session:
+            job = get_manual(session, job_id)
+            try:
+                manual.edit(session, job, manual.read_form(form), load_settings())
+            except manual.FormError as exc:
+                return manual_form(request, form, job, str(exc))
+        return RedirectResponse("/applied", status_code=303)
+
+    @app.post("/applied/{job_id}/delete")
+    def delete_application(job_id: int):
+        with session_factory() as session:
+            manual.delete(session, get_manual(session, job_id))
+        return RedirectResponse("/applied", status_code=303)
 
     @app.post("/applied/{job_id}/uncheck", response_class=HTMLResponse)
     def uncheck(request: Request, job_id: int):
@@ -463,7 +527,8 @@ def create_app(
         buffer = io.StringIO()
         writer = csv.writer(buffer)
         writer.writerow(["title", "company", "link", "date_posted", "date_applied", "stage", "status",
-                         "interview_at", "last_follow_up", "score_when_applied", "stage_history", "notes"])
+                         "interview_at", "last_follow_up", "score_when_applied", "stage_history", "notes",
+                         "found_via", "application_id"])
         with session_factory() as session:
             for application in applied_rows(session):
                 job = application.job
@@ -472,7 +537,8 @@ def create_app(
                     [csv_cell(v) for v in (job.title, job.company, job.url, job.date_posted,
                                            application.date_applied, STAGES.get(application.stage, application.stage),
                                            job.status, application.interview_at, application.last_follow_up,
-                                           application.priority_at_apply, history, application.notes)]
+                                           application.priority_at_apply, history, application.notes,
+                                           (job.meta or {}).get("found_via"), (job.meta or {}).get("application_id"))]
                 )
         return Response(
             buffer.getvalue().encode("utf-8-sig"),
@@ -652,6 +718,103 @@ def create_app(
         return Response(letters.to_docx(body.replace("\r\n", "\n")),
                         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         headers={"Content-Disposition": f'attachment; filename="Cover-Letter-{company}.docx"'})
+
+    # ---------- Filling applications ----------
+
+    tokens = autofill.Tokens()
+
+    def saved_answers(session: Session) -> dict[str, str]:
+        saved = autofill.load_answers(session)
+        if saved is not None:
+            return saved
+        try:
+            return autofill.default_answers(letters.read_resume(), load_settings().profile)
+        except letters.LetterError:
+            return {}
+
+    @app.get("/answers", response_class=HTMLResponse)
+    def answers_page(request: Request, saved: bool = False):
+        with session_factory() as session:
+            return page(request, "answers.html", "answers", sections=autofill.SECTIONS, answers=saved_answers(session),
+                        never_saved=autofill.load_answers(session) is None, saved=saved,
+                        extension_dir=HERE.parent.parent / "extension")
+
+    @app.post("/answers")
+    async def save_answers(request: Request):
+        form = dict(await request.form())
+        with session_factory() as session:
+            autofill.save_answers(session, form)
+        return RedirectResponse("/answers?saved=1", status_code=303)
+
+    @app.post("/autofill/{job_id}/start")
+    def start_autofill(request: Request, job_id: int):
+        with session_factory() as session:
+            job = get_job(session, job_id)
+            if not job.apply_url:
+                raise HTTPException(400, "Apply10 can't fill in this site's form")
+            if autofill.load_answers(session) is None:
+                return RedirectResponse("/answers", status_code=303)
+            # The part after # stays in the browser. It tells the extension where to ask and with which token.
+            return RedirectResponse(f"{job.apply_url}#apply10={request.url.port or 80}.{tokens.create(job_id)}", status_code=303)
+
+    def autofill_job(session: Session, data: dict) -> Job:
+        job_id = tokens.job_id(data.get("token"))
+        if job_id is None:
+            raise HTTPException(403, "This page's link to Apply10 expired. Click Fill application again.")
+        return get_job(session, job_id)
+
+    async def json_body(request: Request) -> dict:
+        try:
+            data = await request.json()
+        except ValueError as exc:
+            raise HTTPException(400, "Expected JSON") from exc
+        if not isinstance(data, dict):
+            raise HTTPException(400, "Expected a JSON object")
+        return data
+
+    @app.post("/autofill/api/fields")
+    async def autofill_fields(request: Request):
+        """What to enter in each field the extension found."""
+        data = await json_body(request)
+        with session_factory() as session:
+            job = autofill_job(session, data)
+            answers = saved_answers(session)
+            letter = session.get(CoverLetter, job.id)
+            fields = [f for f in (data.get("fields") or [])[:300] if isinstance(f, dict)]
+            return {"answers": [autofill.match_field(f, answers) for f in fields],
+                    "cover_letter": bool(letter and letter.body), "company": job.company}
+
+    @app.post("/autofill/api/file")
+    async def autofill_file(request: Request):
+        data = await json_body(request)
+        with session_factory() as session:
+            job = autofill_job(session, data)
+            letter = session.get(CoverLetter, job.id)
+        if data.get("kind") == "resume" and letters.RESUME.exists():
+            name, kind, content = letters.RESUME.name, "application/pdf", letters.RESUME.read_bytes()
+        elif data.get("kind") == "cover_letter" and letter and letter.body:
+            name, content = "Cover-Letter.docx", letters.to_docx(letter.body)
+            kind = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        else:
+            raise HTTPException(404, "File not found")
+        return {"name": name, "type": kind, "data": base64.b64encode(content).decode()}
+
+    @app.post("/autofill/api/draft")
+    async def autofill_draft(request: Request):
+        """A draft for one open question, written by the local model."""
+        data = await json_body(request)
+        with session_factory() as session:
+            job = autofill_job(session, data)
+            letter = session.get(CoverLetter, job.id)
+            details = {"title": job.title, "company": job.company,
+                       "posting": job.description or (letter.posting if letter else "")}
+        try:
+            text = await run_in_threadpool(
+                lambda: letters.draft_answer(model=letter_model(), resume=letters.read_resume(),
+                                             question=str(data.get("question") or ""), **details))
+        except letters.LetterError as exc:
+            return {"text": None, "error": str(exc)}
+        return {"text": text}
 
     # ---------- Weights ----------
 

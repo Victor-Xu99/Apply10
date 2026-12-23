@@ -129,7 +129,7 @@ class Rate:
 
 
 SOURCE_LABELS = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "simplify": "Simplify",
-                 "workday": "Workday", "adzuna": "Adzuna", "usajobs": "USAJOBS", "demo": "Demo"}
+                 "workday": "Workday", "adzuna": "Adzuna", "usajobs": "USAJOBS", "manual": "Added by you", "demo": "Demo"}
 
 
 def _rates(applications: list[Application], key) -> list[Rate]:

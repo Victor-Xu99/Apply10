@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="Apply10">
   <title>{% block title %}Apply10{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
@@ -14,7 +15,7 @@
     <nav>
       {% for href, key, label in [("/", "top", "Top " ~ (top_n|default(10))), ("/jobs", "browse", "All jobs"),
                                    ("/applied", "applied", "Applied"), ("/insights", "insights", "Insights"),
-                                   ("/companies", "companies", "Companies"), ("/tune", "tune", "Weights"),
+                                   ("/companies", "companies", "Companies"), ("/answers", "answers", "Answers"), ("/tune", "tune", "Weights"),
                                    ("/dismissed", "dismissed", "Dismissed")] %}
       <a href="{{ href }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}

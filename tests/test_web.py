@@ -20,7 +20,7 @@ def ctx(tmp_path, settings):
     load = lambda: demo_settings(settings)  # noqa: E731
     with factory() as session:
         seed_demo(session, load())
-    yield TestClient(create_app(factory, load, manager=None, demo=True)), factory
+    yield TestClient(create_app(factory, load, manager=None, demo=True), base_url="http://127.0.0.1"), factory
     engine.dispose()
 
 
@@ -89,6 +89,17 @@ def test_cross_site_post_rejected(ctx):
     client, _ = ctx
     assert client.post("/jobs/1/dismiss", headers={"Origin": "https://evil.example"}).status_code == 403
     assert client.post("/jobs/1/dismiss", headers={"Origin": "http://localhost:8000"}).status_code == 200
+
+
+@pytest.mark.parametrize("host, status", [
+    ("127.0.0.1:8000", 200), ("localhost:8000", 200), ("LOCALHOST", 200), ("[::1]:8000", 200),
+    ("evil.example:8000", 403), ("127.0.0.1.evil.example", 403), ("localhost@evil.example", 403), ("[bad", 403), ("", 403),
+])
+def test_pages_answer_only_to_this_pc(ctx, host, status):
+    """Stops a website that points its own address here from reading your answers."""
+    client, _ = ctx
+    for path in ("/answers", "/applied.csv", "/static/app.js"):
+        assert client.get(path, headers={"Host": host}).status_code == status
 
 
 def test_unknown_job_is_404(ctx):
