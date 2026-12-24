@@ -6,11 +6,12 @@ import csv
 import io
 import math
 import re
+import zipfile
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -31,6 +32,7 @@ from app.top10 import priority_companies, select_top
 from app.tracking import days_waiting, follow_up_status, insights, interviews_ics, record_stage, skill_gaps
 
 HERE = Path(__file__).parent
+EXTENSION = HERE.parent.parent / "extension"
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}
 PAGE_SIZE = 50
 NEW_VISIT_GAP = timedelta(minutes=30)  # A visit after this long is a new visit for the New badge.
@@ -82,6 +84,8 @@ def create_app(
     templates.env.filters["pay"] = format_pay
     templates.env.filters["company_key"] = normalize_company
     templates.env.globals["stage_labels"] = STAGES
+    # Part of each script and style link, so an update never runs with the browser's old copies.
+    templates.env.globals["asset_version"] = int(max(f.stat().st_mtime for f in (HERE / "static").iterdir()))
 
     @app.middleware("http")
     async def reject_other_sites(request: Request, call_next):
@@ -97,10 +101,13 @@ def create_app(
         if request.method not in {"GET", "HEAD"}:
             origin = request.headers.get("origin")
             # The Fill application extension calls these from its own origin. They need a token instead.
-            extension = (origin or "").startswith("chrome-extension://") and request.url.path.startswith("/autofill/api/")
+            extension = (origin or "").startswith(("chrome-extension://", "moz-extension://")) and request.url.path.startswith("/autofill/api/")
             if origin and not extension and urlsplit(origin).hostname not in {h.strip("[]") for h in LOCAL_HOSTS}:
                 return JSONResponse({"detail": "Cross-site request rejected"}, status_code=403)
-        return await call_next(request)
+        response = await call_next(request)
+        if request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache"  # Keep a copy, but check that it's current before using it.
+        return response
 
     def page(request: Request, template: str, active: str, /, **context) -> HTMLResponse:
         settings_now = load_settings()
@@ -159,6 +166,8 @@ def create_app(
         return {
             "last": last,
             "applied": applied,
+            "applied_today": session.scalar(select(func.count()).select_from(Application).where(
+                Application.applied.is_(True), Application.date_applied == date.today())),
             "eligible": count(*eligible),
             "new": count(*eligible, Job.first_seen > since) if since else 0,
             "tracked": count(),
@@ -251,10 +260,21 @@ def create_app(
 
     @app.get("/jobs", response_class=HTMLResponse)
     def browse(request: Request, q: str = "", level: str = "", mode: str = "", loc: str = "", new: bool = False,
-               sort: str = "score", page_no: int = 1):
+               fill: bool = False, sort: str = "score", page_no: int = 1):
         settings_now = load_settings()
         cutoffs = settings_now.badges
+        params = {"q": q, "level": level, "mode": mode, "loc": loc, "new": new, "fill": fill, "sort": sort}
         with session_factory() as session:
+            saved = get_state(session, "browse_filters") or ""
+            if not request.query_params and saved:
+                return RedirectResponse(f"/jobs?{saved}", status_code=303)
+            # Only the filter form and Clear always send q. Links from the Top 10 don't, so they never replace saved filters.
+            if "q" in request.query_params:
+                chosen = {k: "true" if v is True else v for k, v in params.items() if v and (k, v) != ("sort", "score")}
+                current = urlencode({"q": q, **chosen}) if chosen else ""
+                if current != saved:
+                    set_state(session, "browse_filters", current)
+                    session.commit()
             since = new_since(session)
             where = [Job.status == STATUS_OPEN, Job.filter_reason.is_(None), Job.id.not_in(applied_ids_query())]
             if q.strip():
@@ -277,13 +297,18 @@ def create_app(
                 "pay": [func.coalesce(Job.salary_max, Job.salary_min).desc().nulls_last(), Job.priority.desc()],
                 "company": [Job.company, Job.priority.desc()],
             }.get(sort, [Job.priority.desc(), Job.date_posted.desc().nulls_last()])
-            total = session.scalar(select(func.count()).select_from(Job).where(*where))
+            query = select(Job).where(*where).order_by(*order, Job.id)
+            if fill:
+                # SQL narrows the list to likely links. apply_url then decides, so this always matches the button.
+                likely = or_(*(Job.url.ilike(f"%{text}%") for text in autofill.LINK_HINTS))
+                fillable = [j for j in session.scalars(query.where(likely).options(selectinload(Job.links))) if j.apply_url]
+                total = len(fillable)
+            else:
+                total = session.scalar(select(func.count()).select_from(Job).where(*where))
             pages = max(1, math.ceil(total / PAGE_SIZE))
             page_no = min(max(1, page_no), pages)
-            jobs = session.scalars(
-                select(Job).where(*where).order_by(*order, Job.id).offset((page_no - 1) * PAGE_SIZE).limit(PAGE_SIZE)
-            ).all()
-            params = {"q": q, "level": level, "mode": mode, "loc": loc, "new": new, "sort": sort}
+            start = (page_no - 1) * PAGE_SIZE
+            jobs = fillable[start:start + PAGE_SIZE] if fill else session.scalars(query.offset(start).limit(PAGE_SIZE)).all()
             return page(request, "browse.html", "browse", rows=[browse_row(j, settings_now) for j in jobs],
                         total=total, page_no=page_no, pages=pages, params=params, modes=WORK_MODES,
                         new_since=since, noted=noted_companies(session))
@@ -737,7 +762,19 @@ def create_app(
         with session_factory() as session:
             return page(request, "answers.html", "answers", sections=autofill.SECTIONS, answers=saved_answers(session),
                         never_saved=autofill.load_answers(session) is None, saved=saved,
-                        extension_dir=HERE.parent.parent / "extension")
+                        extension_dir=EXTENSION)
+
+    @app.get("/extension.xpi")
+    def extension_file():
+        """The extension as one file, which Zen and Firefox need for a lasting install."""
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            for path in sorted(EXTENSION.iterdir()):
+                if path.suffix in {".js", ".json"}:
+                    archive.write(path, path.name)
+        # Sent as a plain download, since the browser would try to install an .xpi type right away.
+        return Response(buffer.getvalue(), media_type="application/octet-stream",
+                        headers={"Content-Disposition": 'attachment; filename="apply10-autofill.xpi"'})
 
     @app.post("/answers")
     async def save_answers(request: Request):

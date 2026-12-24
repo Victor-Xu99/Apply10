@@ -110,7 +110,7 @@ Optional API keys. Copy `.env.example` to `.env` and fill in the keys you have. 
 | Page | What it's for |
 |---|---|
 | **Top 10** | The best jobs you haven't handled. Jobs first seen since your last visit get a **New** badge. A visit counts as new after 30 minutes away. |
-| **All jobs** | Every eligible job, with search, filters for priority, work mode and location, and sorting by score, newest, pay or company. **What did the filters drop?** links to the Filtered out page. |
+| **All jobs** | Every eligible job, with search, filters for priority, work mode and location, and sorting by score, newest, pay or company. Your filters are remembered until you change them or click **Clear**. **What did the filters drop?** links to the Filtered out page. |
 | **Applied** | Stage, interview time, notes and follow-up nudges for each application. |
 | **Insights** | How far your applications get, applications per week, which groups reply most, and the skills your eligible jobs ask for that aren't on your resume. |
 | **Companies** | Notes and contacts per company, such as referrals and recruiters. Click any company name to open its page. A **Notes** badge marks companies you've written about. |
@@ -150,11 +150,13 @@ In the Applied tab, set each application's stage: Applied, Assessment, Interview
 
 ## Filling applications
 
-**Fill application** opens a job's form in your browser and fills it in. You check it and submit it yourself. It works on Greenhouse, Ashby and Lever, and the button only shows on jobs it supports.
+**Fill application** opens a job's form in your browser and fills it in. You check it and submit it yourself. It works on Greenhouse, Ashby and Lever, and the button only shows on jobs it supports. To list just those, check **Autofill only** on the **All jobs** page.
 
 1. Open the **Answers** page, check what came from your resume, answer the eligibility questions and save.
 2. In Chrome or Edge, open `chrome://extensions` or `edge://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and choose this project's `extension` folder. After the extension's files change, click its reload button there.
+
+It also works in Zen. The **Answers** page has those steps, for a temporary or a lasting install. After the extension's files change, load or install it again.
 
 - **It never submits** and never ticks a checkbox, since those are often agreements.
 - **Left for you:** the panel on the form lists required questions it didn't answer and outlines them in red. Work authorization and sponsorship are answered only when your saved answers fit the wording exactly. Gender, race, disability and veteran questions are always left, unless you add them under **Your own answers**.

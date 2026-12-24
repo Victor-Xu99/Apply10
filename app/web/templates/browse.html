@@ -23,8 +23,9 @@
       {% for value, label in [("score", "Score"), ("newest", "Newest posting"), ("pay", "Highest pay"), ("company", "Company")] %}<option value="{{ value }}"{% if params.sort == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
   <label class="check"><input type="checkbox" name="new" value="true"{% if params.new %} checked{% endif %}> New since last visit</label>
+  <label class="check"><input type="checkbox" name="fill" value="true"{% if params.fill %} checked{% endif %}> Autofill only</label>
   <button type="submit" class="primary">Apply filters</button>
-  <a href="/jobs">Clear</a>
+  <a href="/jobs?q=">Clear</a>
 </form>
 
 {% if rows %}

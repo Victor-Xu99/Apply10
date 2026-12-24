@@ -1,5 +1,8 @@
 """Filling applications: which answer goes with which question, form links, and who may ask for your details."""
 import base64
+import io
+import json
+import zipfile
 
 import pytest
 from fastapi.testclient import TestClient
@@ -154,15 +157,45 @@ def test_answers_must_be_reviewed_before_the_first_fill(ctx):
 def test_only_a_page_opened_from_the_app_gets_your_details(ctx):
     client, factory, job_id = ctx
     token = start(client, job_id).rpartition(".")[2]
+    zen = {"Origin": "moz-extension://abc"}
     extension = {"Origin": "chrome-extension://abc"}
     fields = {"token": token, "fields": [{"label": "Email", "type": "text"}]}
     reply = client.post("/autofill/api/fields", json=fields, headers=extension)
     assert reply.json()["answers"] == [{"value": "sam@example.com"}]
     assert "access-control-allow-origin" not in reply.headers
+    assert client.post("/autofill/api/fields", json=fields, headers=zen).json() == reply.json()
+    assert client.post(f"/jobs/{job_id}/dismiss", headers=zen).status_code == 403
     for bad in ("wrong", None, ["x"]):
         assert client.post("/autofill/api/fields", json={**fields, "token": bad}, headers=extension).status_code == 403
     assert client.post("/autofill/api/fields", json=fields, headers={"Origin": "https://evil.example"}).status_code == 403
     assert client.post(f"/jobs/{job_id}/dismiss", headers=extension).status_code == 403
+
+
+def test_autofill_only_lists_the_jobs_with_the_button(ctx, monkeypatch):
+    client, factory, _ = ctx
+    monkeypatch.setattr("app.web.routes.PAGE_SIZE", 1)
+    with factory() as session:
+        jobs = session.scalars(select(Job).where(Job.status == "open", Job.filter_reason.is_(None), Job.application == None)).all()  # noqa: E711
+        for job in jobs:
+            job.url = f"https://example.com/{job.id}"
+        jobs[0].url = "https://jobs.lever.co/acme/11111111-2222-3333-4444-555555555555"
+        jobs[1].url = "https://acme.com/jobs?gh_jid=77"
+        jobs[1].links.append(JobLink(source="greenhouse", source_id="77", scope="greenhouse:acme"))
+        jobs[2].url = "https://other.com/jobs?gh_jid=78"  # Its board isn't known, so it has no button.
+        session.commit()
+        expected = {jobs[0].id, jobs[1].id}
+    pages = [client.get(f"/jobs?fill=true&page_no={n}").text for n in (1, 2)]
+    assert all("2 matches" in p and p.count('class="job-row"') == 1 for p in pages)
+    assert {i for i in expected for p in pages if f'action="/autofill/{i}/start"' in p} == expected
+    assert "fill=True&sort=score&page_no=2" in pages[0]
+
+
+def test_extension_download_for_zen(ctx):
+    client, _, _ = ctx
+    with zipfile.ZipFile(io.BytesIO(client.get("/extension.xpi").content)) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        scripts = [name for entry in manifest["content_scripts"] for name in entry["js"]] + manifest["background"]["scripts"]
+        assert set(scripts) <= set(archive.namelist()) and manifest["browser_specific_settings"]["gecko"]["id"]
 
 
 def test_files(ctx):

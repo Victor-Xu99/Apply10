@@ -4,8 +4,9 @@
 {% endif %}
 <dl class="summary">
   <div><dt>Jobs fetched</dt><dd>{{ "{:,}".format(summary.last.fetched) if summary.last else "—" }}</dd></div>
-  <div><dt>Eligible now</dt><dd><a href="/jobs">{{ "{:,}".format(summary.eligible) }}</a></dd></div>
+  <div><dt>Eligible now</dt><dd><a href="/jobs?sort=score">{{ "{:,}".format(summary.eligible) }}</a></dd></div>
   <div><dt>New since last visit</dt><dd>{% if summary.new %}<a href="/jobs?new=true">{{ summary.new }}</a>{% else %}0{% endif %}</dd></div>
+  <div><dt>Applied today</dt><dd>{{ summary.applied_today }}</dd></div>
   <div><dt>Applied</dt><dd>{{ summary.applied }}</dd></div>
   <div><dt>Last refresh</dt><dd>{% if summary.last %}<time class="local-time" datetime="{{ summary.last.finished_at.isoformat() }}Z">{{ summary.last.finished_at.strftime("%Y-%m-%d %H:%M") }} UTC</time>{% else %}Never{% endif %}</dd></div>
 </dl>

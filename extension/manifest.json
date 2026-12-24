@@ -1,15 +1,34 @@
 {
   "manifest_version": 3,
   "name": "Apply10 autofill",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Fills Greenhouse, Ashby and Lever applications from Apply10 on this PC. You review and submit.",
-  "minimum_chrome_version": "116",
-  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
-  "background": { "service_worker": "background.js" },
+  "minimum_chrome_version": "121",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "autofill@apply10.local",
+      "strict_min_version": "128.0"
+    }
+  },
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
+  },
   "content_scripts": [
     {
-      "matches": ["http://127.0.0.1/*", "http://localhost/*"],
-      "js": ["hello.js"],
+      "matches": [
+        "http://127.0.0.1/*",
+        "http://localhost/*"
+      ],
+      "js": [
+        "hello.js"
+      ],
       "run_at": "document_idle"
     },
     {
@@ -19,7 +38,9 @@
         "https://jobs.lever.co/*",
         "https://jobs.ashbyhq.com/*"
       ],
-      "js": ["fill.js"],
+      "js": [
+        "fill.js"
+      ],
       "run_at": "document_start"
     }
   ]

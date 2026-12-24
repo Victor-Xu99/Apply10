@@ -168,17 +168,18 @@ def test_tune_pages(ctx, monkeypatch, settings):
 def test_applied_flow_records_history_and_calendar(ctx):
     client, factory = ctx
     job = best_job(factory)
+    interview = (datetime.now() + timedelta(days=7)).replace(hour=14, minute=30, second=0, microsecond=0)
     client.post(f"/jobs/{job.id}/applied")
     fragment = client.post(f"/applied/{job.id}/stage", data={"stage": "interview"}).text
     assert 'id="next-' in fragment and "hx-swap-oob" in fragment
-    client.post(f"/applied/{job.id}/interview", data={"interview_at": "2026-12-03T14:30"})
+    client.post(f"/applied/{job.id}/interview", data={"interview_at": f"{interview:%Y-%m-%dT%H:%M}"})
     assert client.post(f"/applied/{job.id}/interview", data={"interview_at": "soon"}).status_code == 400
     with factory() as session:
         app = session.get(Application, job.id)
         assert [e.stage for e in app.events] == ["applied", "interview"]
-        assert app.interview_at == datetime(2026, 12, 3, 14, 30) and app.priority_at_apply == job.priority
+        assert app.interview_at == interview and app.priority_at_apply == job.priority
     ics = client.get(f"/applied/{job.id}/interview.ics")
-    assert ics.headers["content-type"].startswith("text/calendar") and "DTSTART:20261203T143000" in ics.text
+    assert ics.headers["content-type"].startswith("text/calendar") and f"DTSTART:{interview:%Y%m%dT%H%M%S}" in ics.text
     assert "BEGIN:VEVENT" in client.get("/interviews.ics").text
     page = client.get("/applied").text
     assert "History" in page and "Coming up" in page
@@ -231,6 +232,26 @@ def test_browse_filters_sorts_and_acts_in_place(ctx):
     assert 'class="job-row"' in client.post(f"/browse/{job.id}/restore").text
     assert "See Applied" in client.post(f"/browse/{job.id}/applied").text
     assert f'id="why-{job.id}"' not in client.get("/jobs").text
+
+
+def test_browse_remembers_filters_until_cleared(ctx):
+    client, _ = ctx
+    form = "/jobs?q=northwind&loc=&level=&mode=&sort=pay&fill=true"
+    client.get(form)
+    client.get("/answers")
+    back = client.get("/jobs")
+    assert back.text == client.get(form).text
+    assert dict(back.url.params) == {"q": "northwind", "sort": "pay", "fill": "true"}
+
+    # Shortcuts from the Top 10 show their own list and leave the saved filters alone.
+    assert client.get("/jobs?sort=score").text.count('class="job-row"') == 15
+    client.get("/jobs?new=true")
+    assert client.get("/jobs").url.params["q"] == "northwind"
+
+    assert 'href="/jobs?q="' in back.text
+    client.get("/jobs?q=")
+    cleared = client.get("/jobs")
+    assert not cleared.url.query and cleared.text.count('class="job-row"') == 15
 
 
 def test_filtered_page_groups_reasons(ctx):

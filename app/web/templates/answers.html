@@ -7,10 +7,25 @@
   <div id="extension-on" hidden>The browser extension is on.</div>
   <div id="extension-off">
     <h2>Turn on the browser extension</h2>
+    <h3>Chrome or Edge</h3>
     <ol>
       <li>Open <code>chrome://extensions</code> in Chrome, or <code>edge://extensions</code> in Edge.</li>
       <li>Turn on <strong>Developer mode</strong>.</li>
       <li>Click <strong>Load unpacked</strong> and choose this folder: <code>{{ extension_dir }}</code></li>
+      <li>Reload this page.</li>
+    </ol>
+    <h3>Zen, until you close it</h3>
+    <ol>
+      <li>Open <code>about:debugging#/runtime/this-firefox</code>.</li>
+      <li>Click <strong>Load Temporary Add-on…</strong> and choose <code>{{ extension_dir / "manifest.json" }}</code></li>
+      <li>Reload this page.</li>
+    </ol>
+    <h3>Zen, to keep it</h3>
+    <p class="small">This turns off Zen's signature check for every extension, so afterwards install only extensions you trust.</p>
+    <ol>
+      <li>Open <code>about:config</code> and set <code>xpinstall.signatures.required</code> to <strong>false</strong>.</li>
+      <li><a href="/extension.xpi" download>Download the extension file</a>.</li>
+      <li>Open <code>about:addons</code>, click the gear, then <strong>Install Add-on From File…</strong>, and choose that file.</li>
       <li>Reload this page.</li>
     </ol>
   </div>

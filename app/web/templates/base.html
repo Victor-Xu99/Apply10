@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="application-name" content="Apply10">
   <title>{% block title %}Apply10{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/htmx.min.js" defer></script>
-  <script src="/static/app.js" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v={{ asset_version|default("") }}">
+  <script src="/static/htmx.min.js?v={{ asset_version|default("") }}" defer></script>
+  <script src="/static/app.js?v={{ asset_version|default("") }}" defer></script>
 </head>
 <body>
   <header class="top">

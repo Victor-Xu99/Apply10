@@ -1,5 +1,6 @@
 import csv
 import io
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -51,6 +52,16 @@ def test_applied_leaves_top_ten_and_backfills(ctx):
         assert session.get(Application, job.id).date_applied is not None
 
 
+def test_applied_today_counts_only_today(ctx):
+    client, factory = ctx
+    stat = "<dt>Applied today</dt><dd>{}</dd>".format
+    assert stat(0) in client.get("/").text  # The demo's own application is from an earlier day.
+    job = best_job(factory)
+    assert stat(1) in client.post(f"/jobs/{job.id}/applied").text
+    client.post(f"/applied/{job.id}/uncheck")
+    assert stat(0) in client.get("/").text
+
+
 def test_uncheck_returns_job_and_keeps_note(ctx):
     client, factory = ctx
     job = best_job(factory)
@@ -100,6 +111,13 @@ def test_pages_answer_only_to_this_pc(ctx, host, status):
     client, _ = ctx
     for path in ("/answers", "/applied.csv", "/static/app.js"):
         assert client.get(path, headers={"Host": host}).status_code == status
+
+
+def test_updates_reach_the_browser(ctx):
+    client, _ = ctx
+    links = re.findall(r'"(/static/[^"]+)"', client.get("/").text)
+    assert len(links) == 3 and all(re.search(r"\?v=\d+$", link) for link in links)
+    assert all(client.get(link).headers["cache-control"] == "no-cache" for link in links)
 
 
 def test_unknown_job_is_404(ctx):

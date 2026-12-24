@@ -91,6 +91,10 @@ def custom_answers(text: str) -> list[tuple[str, str]]:
 
 # ---------- Which form to open ----------
 
+# Every link apply_url() supports contains one of these.
+LINK_HINTS = ("greenhouse.io", "lever.co", "ashbyhq.com", "gh_jid=")
+
+
 def apply_url(job: "Job") -> str | None:
     """The page with the application form, or None when the site isn't supported."""
     from app.enrich import _greenhouse_id, ats_ref
